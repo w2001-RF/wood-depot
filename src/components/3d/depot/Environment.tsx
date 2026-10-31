@@ -1,9 +1,11 @@
 import { Environment as DreiEnvironment, Lightformer, Sky, Sparkles } from '@react-three/drei';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { mergeVertices } from 'three-stdlib';
 import { SITE, WAREHOUSE } from '../../../config/depotLayout';
 import type { QualityLevel } from '../../../types';
 import type { DepotMaterials } from '../materials/materials';
+import { barkTexture, crownTexture } from '../materials/textures';
 
 /** Late-morning Gharb sun: high enough to light the yard, low enough for long shadows inside. */
 export const SUN_POS = new THREE.Vector3(-22, 34, 16);
@@ -101,6 +103,34 @@ export function Dust({ quality }: { quality: QualityLevel }) {
   );
 }
 
+/** Foliage mass: a displaced sphere, flattened and drooping like eucalyptus leaf clusters. */
+function crownGeometry() {
+  let g: THREE.BufferGeometry = new THREE.IcosahedronGeometry(1, 3);
+  // weld the faceted sphere so the foliage shades smoothly instead of looking like rock
+  g.deleteAttribute('normal');
+  g.deleteAttribute('uv');
+  g = mergeVertices(g);
+  const pos = g.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    let x = pos.getX(i);
+    let y = pos.getY(i);
+    let z = pos.getZ(i);
+    const n = 1 + Math.sin(x * 3.1 + z * 2.3) * 0.07 + Math.sin(y * 5.7 - x * 4.1) * 0.04 + Math.cos(z * 6.3 + y * 2.9) * 0.03;
+    x *= n;
+    z *= n;
+    y = y < 0 ? y * 0.6 * n : y * 0.9 * n; // heavier, rounder underside that sags
+    pos.setXYZ(i, x, y, z);
+  }
+  const uv = new Float32Array(pos.count * 2);
+  for (let i = 0; i < pos.count; i++) {
+    uv[i * 2] = Math.atan2(pos.getZ(i), pos.getX(i)) / (Math.PI * 2) + 0.5;
+    uv[i * 2 + 1] = pos.getY(i) * 0.5 + 0.5;
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  g.computeVertexNormals();
+  return g;
+}
+
 /** Eucalyptus windbreak around the site — the typical Gharb horizon. */
 export function Trees({ quality }: { quality: QualityLevel }) {
   const trees = useMemo(() => {
@@ -118,23 +148,51 @@ export function Trees({ quality }: { quality: QualityLevel }) {
     return out;
   }, [quality]);
   const parts = useMemo(() => {
-    const trunk = trees.map((t) => mtx([t.x, t.h * 0.45, t.z], [0, 0, 0], [1, t.h * 0.9, 1]));
-    const crown = trees.flatMap((t, i) => [
-      mtx([t.x, t.h * 0.8, t.z], [0, i, 0], [t.s * 0.75, t.s * 1.1, t.s * 0.75]),
-      mtx([t.x + t.s * 0.45, t.h * 0.66, t.z + 0.3], [0, i * 2, 0], [t.s * 0.6, t.s * 0.75, t.s * 0.6]),
-      mtx([t.x - t.s * 0.4, t.h * 0.95, t.z - 0.2], [0, i * 3, 0], [t.s * 0.5, t.s * 0.7, t.s * 0.5]),
-    ]);
-    return { trunk, crown };
+    let seed = 91;
+    const r = () => {
+      seed = (seed * 9301 + 49297) % 233280;
+      return seed / 233280;
+    };
+    const trunk: THREE.Matrix4[] = [];
+    const crown: THREE.Matrix4[] = [];
+    const crownColors: THREE.Color[] = [];
+    trees.forEach((t, i) => {
+      // eucalyptus lean a little: the crown follows the top of the trunk
+      const lz = (r() - 0.5) * 0.09;
+      const lx = (r() - 0.5) * 0.09;
+      const tx = t.x - Math.sin(lz) * t.h * 0.85;
+      const tz = t.z + Math.sin(lx) * t.h * 0.85;
+      trunk.push(mtx([t.x - Math.sin(lz) * t.h * 0.45, t.h * 0.45, t.z + Math.sin(lx) * t.h * 0.45], [lx, 0, lz], [1 + r() * 0.25, t.h * 0.9, 1 + r() * 0.25]));
+      const blobs: [number, number, number, number][] = [
+        [0, 0.82, 0, 0.95],
+        [0.45, 0.7, 0.2, 0.75],
+        [-0.4, 0.92, -0.15, 0.7],
+        [-0.15, 0.68, 0.4, 0.62],
+        [0.2, 1.0, -0.3, 0.58],
+      ];
+      blobs.forEach(([bx, by, bz, k], j) => {
+        crown.push(mtx([tx + bx * t.s, t.h * by, tz + bz * t.s], [0, i + j * 1.7, 0], [t.s * k * 1.05, t.s * k * 0.95, t.s * k * 1.05]));
+        // each tree has its own tint of silver-green; blobs vary around it
+        const base = 0.85 + ((i * 37) % 10) / 40;
+        crownColors.push(new THREE.Color(base * (0.9 + r() * 0.2), base * (0.92 + r() * 0.16), base * (0.88 + r() * 0.2)));
+      });
+    });
+    return { trunk, crown, crownColors };
   }, [trees]);
-  const geos = useMemo(() => ({ trunk: new THREE.CylinderGeometry(0.12, 0.28, 1, 6), crown: new THREE.IcosahedronGeometry(1, 3) }), []);
-  const matsT = useMemo(
-    () => ({ trunk: new THREE.MeshStandardMaterial({ color: '#d8cfc0', roughness: 0.85 }), crown: new THREE.MeshStandardMaterial({ color: '#66745a', roughness: 1 }) }),
-    [],
-  );
+  const geos = useMemo(() => ({ trunk: new THREE.CylinderGeometry(0.12, 0.3, 1, 8), crown: crownGeometry() }), []);
+  const matsT = useMemo(() => {
+    const bark = barkTexture();
+    const leaf = crownTexture(256);
+    leaf.repeat.set(2, 2);
+    return {
+      trunk: new THREE.MeshStandardMaterial({ map: bark, roughness: 0.92 }),
+      crown: new THREE.MeshStandardMaterial({ map: leaf, bumpMap: quality === 'low' ? null : leaf, bumpScale: 0.8, roughness: 0.95 }),
+    };
+  }, [quality]);
   return (
     <group>
       <MatrixInstances geometry={geos.trunk} material={matsT.trunk} matrices={parts.trunk} castShadow={quality === 'high'} />
-      <MatrixInstances geometry={geos.crown} material={matsT.crown} matrices={parts.crown} castShadow={quality === 'high'} />
+      <MatrixInstances geometry={geos.crown} material={matsT.crown} matrices={parts.crown} colors={parts.crownColors} castShadow={quality === 'high'} />
     </group>
   );
 }

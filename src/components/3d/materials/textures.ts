@@ -252,6 +252,37 @@ export function concreteTexture(size: number, seed = 7) {
     ctx.bezierCurveTo(size * 0.3, y + (r() - 0.5) * 80, size * 0.6, y + (r() - 0.5) * 80, size, y + (r() - 0.5) * 40);
     ctx.stroke();
   }
+  // hairline cracks
+  for (let i = 0; i < 5; i++) {
+    let x = r() * size;
+    let y = r() * size;
+    ctx.strokeStyle = `rgba(40,36,32,${0.25 + r() * 0.25})`;
+    ctx.lineWidth = 0.8 + r() * 0.8;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    for (let k = 0; k < 9; k++) {
+      x += (r() - 0.4) * 34;
+      y += (r() - 0.5) * 34;
+      ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  // oil and water stains where trucks and forklifts park
+  for (let i = 0; i < 6; i++) {
+    const x = r() * size;
+    const y = r() * size;
+    const rad = 14 + r() * 38;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
+    g.addColorStop(0, `rgba(30,26,22,${0.18 + r() * 0.14})`);
+    g.addColorStop(1, 'rgba(30,26,22,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  }
+  // exposed aggregate
+  for (let i = 0; i < 700; i++) {
+    ctx.fillStyle = `rgba(${r() < 0.5 ? '120,112,100' : '205,196,182'},${0.2 + r() * 0.3})`;
+    ctx.fillRect(r() * size, r() * size, 1 + r() * 2.2, 1 + r() * 2.2);
+  }
   // sawdust patches
   for (let i = 0; i < 40; i++) {
     ctx.fillStyle = `rgba(200,160,100,${0.05 + r() * 0.08})`;
@@ -285,6 +316,40 @@ export function groundTexture(size: number, seed = 11) {
     ctx.fillStyle = `rgba(${r() < 0.5 ? '90,70,50' : '240,225,200'},${0.25 + r() * 0.3})`;
     ctx.fillRect(r() * size, r() * size, 1 + r() * 2, 1 + r() * 2);
   }
+  // tyre ruts left by delivery trucks
+  for (const off of [0.3, 0.38]) {
+    ctx.strokeStyle = 'rgba(90,68,46,0.16)';
+    ctx.lineWidth = size * 0.035;
+    ctx.beginPath();
+    ctx.moveTo(0, size * off);
+    ctx.bezierCurveTo(size * 0.3, size * (off + 0.06), size * 0.65, size * (off - 0.05), size, size * off);
+    ctx.stroke();
+  }
+  // pebbles with a lit edge
+  for (let i = 0; i < 160; i++) {
+    const x = r() * size;
+    const y = r() * size;
+    const rad = 1.5 + r() * 4;
+    ctx.fillStyle = `rgba(${r() < 0.5 ? '150,130,104' : '110,94,76'},0.8)`;
+    ctx.beginPath();
+    ctx.ellipse(x, y, rad, rad * 0.7, r() * 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,240,215,0.35)';
+    ctx.fillRect(x - rad * 0.5, y - rad * 0.55, rad * 0.8, 1);
+  }
+  // dry grass tufts
+  for (let i = 0; i < 50; i++) {
+    const x = r() * size;
+    const y = r() * size;
+    ctx.strokeStyle = `rgba(${110 + r() * 40},${120 + r() * 30},60,0.6)`;
+    ctx.lineWidth = 1;
+    for (let b = 0; b < 4; b++) {
+      ctx.beginPath();
+      ctx.moveTo(x + b * 1.5, y);
+      ctx.lineTo(x + b * 1.5 + (r() - 0.5) * 5, y - 4 - r() * 6);
+      ctx.stroke();
+    }
+  }
   grainNoise(ctx, size, size, 26, r);
   return finish(c);
 }
@@ -305,10 +370,32 @@ export function corrugatedTexture(size: number, color: string, ribs = 16) {
     ctx.fillRect(i * step, 0, step, size);
   }
   const r = rng(3);
-  for (let i = 0; i < 30; i++) {
-    ctx.fillStyle = `rgba(110,80,50,${r() * 0.06})`;
-    ctx.fillRect(r() * size, r() * size * 0.3 + size * 0.7, 2 + r() * 6, 20 + r() * 80);
+  // rain streaks and rust running down from the fixings
+  for (let i = 0; i < 46; i++) {
+    const x = r() * size;
+    const y = r() * size * 0.6;
+    const g = ctx.createLinearGradient(0, y, 0, y + 60 + r() * 120);
+    g.addColorStop(0, `rgba(${r() < 0.5 ? '120,70,40' : '90,80,70'},${0.08 + r() * 0.12})`);
+    g.addColorStop(1, 'rgba(110,80,50,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x, y, 1.5 + r() * 4, 60 + r() * 120);
   }
+  // self-drilling screws on every crest, top and bottom of the sheet
+  for (let i = 0; i < ribs; i++) {
+    for (const y of [size * 0.06, size * 0.94]) {
+      ctx.fillStyle = 'rgba(40,40,38,0.55)';
+      ctx.beginPath();
+      ctx.arc(i * step + step * 0.45, y, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  // dust gathering toward the bottom edge
+  const dust = ctx.createLinearGradient(0, size * 0.65, 0, size);
+  dust.addColorStop(0, 'rgba(120,96,70,0)');
+  dust.addColorStop(1, 'rgba(120,96,70,0.2)');
+  ctx.fillStyle = dust;
+  ctx.fillRect(0, size * 0.65, size, size * 0.35);
+  grainNoise(ctx, size, size, 10, r);
   return finish(c);
 }
 
@@ -328,6 +415,23 @@ export function blockWallTexture(size: number) {
     }
     ctx.fillStyle = 'rgba(90,80,65,0.35)';
     ctx.fillRect(0, row * bh, size, 2);
+  }
+  // rising damp: darker, stained toward the foot of the wall
+  const damp = ctx.createLinearGradient(0, size * 0.55, 0, size);
+  damp.addColorStop(0, 'rgba(90,70,50,0)');
+  damp.addColorStop(1, 'rgba(90,70,50,0.28)');
+  ctx.fillStyle = damp;
+  ctx.fillRect(0, size * 0.55, size, size * 0.45);
+  // white salt bloom and chipped render
+  for (let i = 0; i < 18; i++) {
+    ctx.fillStyle = `rgba(245,240,228,${0.1 + r() * 0.15})`;
+    ctx.beginPath();
+    ctx.ellipse(r() * size, r() * size, 3 + r() * 14, 2 + r() * 8, r() * 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  for (let i = 0; i < 10; i++) {
+    ctx.fillStyle = `rgba(150,138,118,${0.35 + r() * 0.25})`;
+    ctx.fillRect(r() * size, r() * size, 3 + r() * 6, 2 + r() * 5);
   }
   grainNoise(ctx, size, size, 16, r);
   return finish(c);
@@ -474,5 +578,197 @@ export function shaftTexture() {
   ctx.globalCompositeOperation = 'destination-out';
   ctx.fillStyle = h;
   ctx.fillRect(0, 0, 64, 256);
+  return finish(c, false);
+}
+
+/** Eucalyptus trunk: pale smooth bark peeling in long strips (wraps around, long along V). */
+export function barkTexture(seed = 17) {
+  const W = 128;
+  const H = 512;
+  const { c, ctx } = canvas(W, H);
+  const r = rng(seed);
+  const g = ctx.createLinearGradient(0, 0, W, 0);
+  g.addColorStop(0, '#cfc6b4');
+  g.addColorStop(0.5, '#ddd5c4');
+  g.addColorStop(1, '#cfc6b4');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, W, H);
+  for (let i = 0; i < 70; i++) {
+    const x = r() * W;
+    const y = r() * H;
+    const h = 30 + r() * 160;
+    const w = 3 + r() * 12;
+    ctx.fillStyle = r() < 0.55 ? `rgba(120,96,70,${0.12 + r() * 0.2})` : `rgba(150,160,130,${0.1 + r() * 0.16})`;
+    ctx.beginPath();
+    ctx.ellipse(x, y, w, h / 2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(60,44,30,0.28)';
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.moveTo(x - w * 0.6, y - h * 0.4);
+    ctx.lineTo(x - w * 0.5, y + h * 0.4);
+    ctx.stroke();
+  }
+  // ribbons of bark hanging from the trunk, darker at the base
+  const base = ctx.createLinearGradient(0, H * 0.75, 0, H);
+  base.addColorStop(0, 'rgba(70,52,36,0)');
+  base.addColorStop(1, 'rgba(70,52,36,0.5)');
+  ctx.fillStyle = base;
+  ctx.fillRect(0, H * 0.75, W, H * 0.25);
+  grainNoise(ctx, W, H, 12, r);
+  return finish(c);
+}
+
+/** Eucalyptus foliage: silvery blue-green with drooping, narrow leaves. */
+export function crownTexture(size = 256, seed = 23) {
+  const { c, ctx } = canvas(size);
+  const r = rng(seed);
+  ctx.fillStyle = '#566f48';
+  ctx.fillRect(0, 0, size, size);
+  const palette = ['#7d9a78', '#6b8a64', '#8fa88a', '#48633d', '#3b5232', '#9bb094'];
+  for (let i = 0; i < 2600; i++) {
+    const x = r() * size;
+    const y = r() * size;
+    const len = 5 + r() * 12;
+    const a = Math.PI / 2 + (r() - 0.5) * 1.1; // mostly hanging down
+    ctx.strokeStyle = palette[Math.floor(r() * palette.length)];
+    ctx.globalAlpha = 0.45 + r() * 0.5;
+    ctx.lineWidth = 1.4 + r() * 1.6;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  // dark gaps between leaf masses
+  for (let i = 0; i < 120; i++) {
+    ctx.fillStyle = `rgba(20,32,18,${0.12 + r() * 0.2})`;
+    ctx.beginPath();
+    ctx.ellipse(r() * size, r() * size, 3 + r() * 9, 2 + r() * 6, r() * 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  return finish(c);
+}
+
+/** Truck door: livery, window, door seams and road dirt (face is ~2.2 m × 1.9 m). */
+export function truckDoorTexture() {
+  const W = 512;
+  const H = 440;
+  const { c, ctx } = canvas(W, H);
+  const r = rng(61);
+  ctx.fillStyle = '#ece6da';
+  ctx.fillRect(0, 0, W, H);
+  // window
+  const wg = ctx.createLinearGradient(0, 40, 0, 190);
+  wg.addColorStop(0, '#5d7783');
+  wg.addColorStop(1, '#1d2b31');
+  ctx.fillStyle = wg;
+  ctx.fillRect(70, 40, 300, 150);
+  ctx.fillStyle = 'rgba(255,255,255,0.14)';
+  ctx.beginPath();
+  ctx.moveTo(110, 40);
+  ctx.lineTo(190, 40);
+  ctx.lineTo(130, 190);
+  ctx.lineTo(70, 190);
+  ctx.fill();
+  ctx.strokeStyle = '#2a2a28';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(70, 40, 300, 150);
+  // door panel + handle
+  ctx.strokeStyle = 'rgba(60,55,48,0.5)';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(40, 20, 380, 400);
+  ctx.fillStyle = '#44423e';
+  ctx.fillRect(330, 215, 54, 12);
+  // livery
+  ctx.fillStyle = '#1f3a2e';
+  ctx.fillRect(0, 262, W, 70);
+  ctx.fillStyle = '#c99a2e';
+  ctx.fillRect(0, 332, W, 8);
+  ctx.fillStyle = '#f6f1e7';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '900 54px "Big Shoulders Display", Impact, sans-serif';
+  ctx.fillText('WOOD DEPOT', W / 2, 292);
+  ctx.font = '700 26px "Noto Kufi Arabic", Tahoma, sans-serif';
+  ctx.fillStyle = '#e9c98f';
+  ctx.fillText('مستودع الخشب · سيدي يحيى الغرب', W / 2, 322);
+  // road spray climbing from the sill
+  const dirt = ctx.createLinearGradient(0, H * 0.6, 0, H);
+  dirt.addColorStop(0, 'rgba(110,86,60,0)');
+  dirt.addColorStop(1, 'rgba(110,86,60,0.55)');
+  ctx.fillStyle = dirt;
+  ctx.fillRect(0, H * 0.6, W, H * 0.4);
+  for (let i = 0; i < 60; i++) {
+    ctx.fillStyle = `rgba(90,70,50,${0.04 + r() * 0.1})`;
+    ctx.fillRect(r() * W, r() * H * 0.6 + H * 0.4, 1 + r() * 3, 6 + r() * 30);
+  }
+  grainNoise(ctx, W, H, 8, r);
+  return finish(c, false);
+}
+
+/** Truck front: windscreen, grille, headlights, bumper and plate (face is ~2.4 m × 1.9 m). */
+export function truckFrontTexture() {
+  const W = 512;
+  const H = 405;
+  const { c, ctx } = canvas(W, H);
+  const r = rng(67);
+  ctx.fillStyle = '#ece6da';
+  ctx.fillRect(0, 0, W, H);
+  const wg = ctx.createLinearGradient(0, 30, 0, 190);
+  wg.addColorStop(0, '#6a8591');
+  wg.addColorStop(1, '#202e34');
+  ctx.fillStyle = wg;
+  ctx.fillRect(34, 28, W - 68, 168);
+  ctx.fillStyle = 'rgba(255,255,255,0.12)';
+  ctx.beginPath();
+  ctx.moveTo(60, 28);
+  ctx.lineTo(220, 28);
+  ctx.lineTo(120, 196);
+  ctx.lineTo(34, 196);
+  ctx.fill();
+  ctx.strokeStyle = '#2a2a28';
+  ctx.lineWidth = 8;
+  ctx.strokeRect(34, 28, W - 68, 168);
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#1a1a1a';
+  for (const x of [150, 330]) {
+    ctx.beginPath();
+    ctx.moveTo(x, 190);
+    ctx.lineTo(x + 90, 150);
+    ctx.stroke();
+  }
+  // grille
+  ctx.fillStyle = '#1b1c1b';
+  ctx.fillRect(130, 230, 252, 90);
+  for (let y = 238; y < 318; y += 14) {
+    ctx.fillStyle = '#9fa3a0';
+    ctx.fillRect(138, y, 236, 5);
+  }
+  // headlights
+  for (const x of [52, 372]) {
+    ctx.fillStyle = '#2a2a28';
+    ctx.fillRect(x - 4, 236, 98, 64);
+    ctx.fillStyle = '#fff3cf';
+    ctx.fillRect(x, 241, 90, 54);
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.fillRect(x + 8, 247, 34, 14);
+  }
+  // bumper + plate
+  ctx.fillStyle = '#1f3a2e';
+  ctx.fillRect(0, 330, W, 52);
+  ctx.fillStyle = '#f6f1e7';
+  ctx.fillRect(196, 340, 120, 32);
+  ctx.fillStyle = '#222';
+  ctx.font = '700 22px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('12345 | A | 7', 256, 357);
+  const dirt = ctx.createLinearGradient(0, H * 0.55, 0, H);
+  dirt.addColorStop(0, 'rgba(110,86,60,0)');
+  dirt.addColorStop(1, 'rgba(110,86,60,0.45)');
+  ctx.fillStyle = dirt;
+  ctx.fillRect(0, H * 0.55, W, H * 0.45);
+  grainNoise(ctx, W, H, 8, r);
   return finish(c, false);
 }

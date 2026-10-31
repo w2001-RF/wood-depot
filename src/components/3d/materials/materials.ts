@@ -9,6 +9,8 @@ import {
   poleTexture,
   sackTexture,
   shaftTexture,
+  truckDoorTexture,
+  truckFrontTexture,
   woodSideTexture,
 } from './textures';
 
@@ -39,6 +41,8 @@ export interface DepotMaterials {
   palletWood: THREE.MeshStandardMaterial;
   sticker: THREE.MeshStandardMaterial;
   strap: THREE.MeshStandardMaterial;
+  truckDoor: THREE.MeshStandardMaterial;
+  truckFront: THREE.MeshStandardMaterial;
   shaft: THREE.MeshBasicMaterial;
   paintLine: THREE.MeshStandardMaterial;
 }
@@ -98,13 +102,13 @@ export async function prepareDepotAssets(quality: QualityLevel, onProgress: (p: 
   steps.push(() => {
     const t = concreteTexture(S);
     t.repeat.set(1, 1);
-    partial.concrete = std({ map: t, roughness: 0.78, metalness: 0.02 });
+    partial.concrete = std({ map: t, bumpMap: quality === 'low' ? null : t, bumpScale: 0.6, roughness: 0.78, metalness: 0.02 });
     const p = std({ color: '#efe6d4', roughness: 0.7 });
     partial.paintLine = p;
   });
   steps.push(() => {
     const g = groundTexture(S);
-    partial.ground = std({ map: g, roughness: 1 });
+    partial.ground = std({ map: g, bumpMap: quality === 'low' ? null : g, bumpScale: 1.2, roughness: 1 });
     const g2 = groundTexture(S, 23);
     partial.courtyard = std({ map: g2, roughness: 1, color: '#d9c9ae' });
   });
@@ -113,7 +117,8 @@ export async function prepareDepotAssets(quality: QualityLevel, onProgress: (p: 
     partial.roof = std({ map: roof, bumpMap: roof, bumpScale: 2, roughness: 0.55, metalness: 0.55, side: THREE.DoubleSide });
     const wall = corrugatedTexture(256, '#d8cdb8', 14);
     partial.wallMetal = std({ map: wall, bumpMap: wall, bumpScale: 1.5, roughness: 0.6, metalness: 0.25, side: THREE.DoubleSide });
-    partial.wallBlock = std({ map: blockWallTexture(256), roughness: 0.92 });
+    const bw = blockWallTexture(256);
+    partial.wallBlock = std({ map: bw, bumpMap: quality === 'low' ? null : bw, bumpScale: 1.4, roughness: 0.92 });
   });
   steps.push(() => {
     partial.steel = std({ color: '#2f3632', roughness: 0.55, metalness: 0.6 });
@@ -129,6 +134,8 @@ export async function prepareDepotAssets(quality: QualityLevel, onProgress: (p: 
     partial.soil = std({ color: '#5a4330', roughness: 1 });
     partial.sticker = std({ color: '#8a6a45', roughness: 0.95 });
     partial.strap = std({ color: '#1d2a33', roughness: 0.4, metalness: 0.1 });
+    partial.truckDoor = std({ map: truckDoorTexture(), roughness: 0.5, metalness: 0.2 });
+    partial.truckFront = std({ map: truckFrontTexture(), roughness: 0.5, metalness: 0.2 });
     partial.palletWood = std({ map: woodSideTexture('fir', 256, 77), color: '#d8c7a5', roughness: 0.9 });
   });
   steps.push(() => {
@@ -202,6 +209,8 @@ export function getMaterialsSync(quality: QualityLevel = 'medium'): DepotMateria
     palletWood: std({ map: woodSideTexture('fir', 256, 77), color: '#d8c7a5', roughness: 0.9 }),
     sticker: std({ color: '#8a6a45', roughness: 0.95 }),
     strap: std({ color: '#1d2a33', roughness: 0.4, metalness: 0.1 }),
+    truckDoor: std({ map: truckDoorTexture(), roughness: 0.5, metalness: 0.2 }),
+    truckFront: std({ map: truckFrontTexture(), roughness: 0.5, metalness: 0.2 }),
     shaft: new THREE.MeshBasicMaterial({ transparent: true, opacity: 0 }),
     paintLine: std({ color: '#efe6d4' }),
   };

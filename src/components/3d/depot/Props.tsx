@@ -45,11 +45,28 @@ export function PalletPiles({ mats, quality }: { mats: DepotMaterials; quality: 
   );
 }
 
-function Wheel({ position, r = 0.28, w = 0.2, mats }: { position: [number, number, number]; r?: number; w?: number; mats: DepotMaterials }) {
+function Wheel({ position, r = 0.28, w = 0.2, mats, hub = false }: { position: [number, number, number]; r?: number; w?: number; mats: DepotMaterials; hub?: boolean }) {
   return (
-    <mesh position={position} rotation-z={Math.PI / 2} material={mats.rubber} castShadow>
-      <cylinderGeometry args={[r, r, w, 16]} />
-    </mesh>
+    <group position={position} rotation-z={Math.PI / 2}>
+      <mesh material={mats.rubber} castShadow>
+        <cylinderGeometry args={[r, r, w, 20]} />
+      </mesh>
+      {hub && (
+        <>
+          {/* steel rim + hub cap on both faces */}
+          {[-1, 1].map((side) => (
+            <group key={side}>
+              <mesh position={[0, side * (w / 2 + 0.004), 0]} material={mats.steel}>
+                <cylinderGeometry args={[r * 0.62, r * 0.62, 0.02, 16]} />
+              </mesh>
+              <mesh position={[0, side * (w / 2 + 0.016), 0]} material={mats.paintWhite}>
+                <cylinderGeometry args={[r * 0.22, r * 0.22, 0.02, 10]} />
+              </mesh>
+            </group>
+          ))}
+        </>
+      )}
+    </group>
   );
 }
 
@@ -119,37 +136,89 @@ export function Truck({ p, mats, loadProduct }: { p: PropDef; mats: DepotMateria
     loadRef.current.instanceMatrix.needsUpdate = true;
     loadRef.current.computeBoundingSphere();
   }, [load]);
+  // cab faces: +x, -x, +y, -y, +z, -z  (front of the truck is -z)
+  const cabMats = useMemo(() => [mats.truckDoor, mats.truckDoor, mats.paintWhite, mats.steel, mats.paintWhite, mats.truckFront], [mats]);
+  const light = useMemo(() => new THREE.MeshBasicMaterial({ color: '#fff3cf', toneMapped: false }), []);
   return (
     <group position={[p.x, 0, p.z]} rotation-y={p.rotY}>
-      {/* chassis */}
-      <mesh position={[0, 0.65, 0]} material={mats.steel} castShadow>
-        <boxGeometry args={[1.1, 0.25, f.depth - 0.4]} />
+      {/* chassis rails + fuel tank + rear underrun bar */}
+      {[-0.45, 0.45].map((x) => (
+        <mesh key={x} position={[x, 0.7, 0.3]} material={mats.steel} castShadow>
+          <boxGeometry args={[0.14, 0.2, f.depth - 0.6]} />
+        </mesh>
+      ))}
+      <mesh position={[1.0, 0.62, -2.0]} material={mats.steel} castShadow>
+        <boxGeometry args={[0.5, 0.45, 1.1]} />
       </mesh>
-      {/* cab at −z (towards the yard), bed toward the door */}
-      <mesh position={[0, 1.55, -4.2]} material={mats.paintWhite} castShadow receiveShadow>
+      <mesh position={[0, 0.55, 4.85]} material={mats.paintOchre}>
+        <boxGeometry args={[2.1, 0.12, 0.1]} />
+      </mesh>
+      {/* cab at -z (towards the yard) with livery on doors and front */}
+      <mesh position={[0, 1.55, -4.2]} material={cabMats} castShadow receiveShadow>
         <boxGeometry args={[2.4, 1.9, 2.2]} />
       </mesh>
-      <mesh position={[0, 1.95, -3.08]} material={mats.glass}>
-        <boxGeometry args={[2.2, 0.8, 0.04]} />
+      {/* roof fairing, bumper, steps, mirrors, lamps */}
+      <mesh position={[0, 2.62, -4.3]} material={mats.paintWhite} castShadow>
+        <boxGeometry args={[2.3, 0.14, 2.0]} />
       </mesh>
-      <mesh position={[0, 0.95, -4.2]} material={mats.paintGreen}>
-        <boxGeometry args={[2.42, 0.18, 2.22]} />
+      <mesh position={[0, 0.72, -5.38]} material={mats.paintGreen} castShadow>
+        <boxGeometry args={[2.5, 0.3, 0.2]} />
       </mesh>
+      {[-1.28, 1.28].map((x) => (
+        <group key={x}>
+          <mesh position={[x, 1.95, -5.05]} material={mats.steel}>
+            <boxGeometry args={[0.1, 0.5, 0.22]} />
+          </mesh>
+          <mesh position={[x * 0.97, 0.6, -4.6]} material={mats.steel}>
+            <boxGeometry args={[0.14, 0.06, 0.5]} />
+          </mesh>
+          <mesh position={[x * 0.88, 1.0, -5.38]} material={light}>
+            <boxGeometry args={[0.28, 0.16, 0.04]} />
+          </mesh>
+        </group>
+      ))}
+      {/* flatbed: timber deck, side boards, stakes, headboard */}
       <mesh position={[0, 0.95, 1.2]} material={mats.palletWood} castShadow receiveShadow>
         <boxGeometry args={[2.45, 0.12, 7.4]} />
       </mesh>
-      {[-1.2, 1.2].map((x) => (
-        <mesh key={x} position={[x, 1.25, 1.2]} material={mats.paintGreen}>
-          <boxGeometry args={[0.06, 0.5, 7.4]} />
-        </mesh>
-      ))}
+      {[-1.2, 1.2].map((x) =>
+        [0.98, 1.17, 1.36].map((y) => (
+          <mesh key={`${x}${y}`} position={[x, y, 1.2]} material={mats.palletWood} castShadow>
+            <boxGeometry args={[0.04, 0.16, 7.4]} />
+          </mesh>
+        )),
+      )}
+      {[-1.2, 1.2].map((x) =>
+        [-2.3, 0.2, 2.7, 4.7].map((z) => (
+          <mesh key={`s${x}${z}`} position={[x, 1.2, z]} material={mats.steel}>
+            <boxGeometry args={[0.07, 0.5, 0.07]} />
+          </mesh>
+        )),
+      )}
+      <mesh position={[0, 1.6, -2.45]} material={mats.steel} castShadow>
+        <boxGeometry args={[2.3, 1.1, 0.08]} />
+      </mesh>
       {load && loadProduct && (
         <group position={[0, 1.07, 0.2]} rotation-y={Math.PI / 2}>
           <instancedMesh ref={loadRef} args={[load.geo, pieceMaterials(loadProduct, mats, 0), load.items.length]} castShadow />
         </group>
       )}
+      {/* ratchet straps over the load */}
+      {[-1.2, 1.4, 3.4].map((z) => (
+        <mesh key={z} position={[0, 1.07 + 0.636, z]} material={mats.strap}>
+          <boxGeometry args={[1.82, 0.012, 0.05]} />
+        </mesh>
+      ))}
+      {/* mudguards + wheels with rims; twin rear axle */}
       {[-4.3, 2.2, 3.6].map((z) =>
-        [-1.05, 1.05].map((x) => <Wheel key={`${x}${z}`} position={[x, 0.48, z]} r={0.48} w={0.32} mats={mats} />),
+        [-1.05, 1.05].map((x) => (
+          <group key={`${x}${z}`}>
+            <Wheel position={[x, 0.48, z]} r={0.48} w={0.32} mats={mats} hub />
+            <mesh position={[x * 1.04, 1.0, z]} material={mats.rubber}>
+              <boxGeometry args={[0.36, 0.05, 1.05]} />
+            </mesh>
+          </group>
+        )),
       )}
     </group>
   );
