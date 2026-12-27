@@ -122,5 +122,5 @@ export interface QuoteRequest {
   language: Lang;
 }
 
-export type Route = 'home' | 'depot' | 'catalog' | 'solutions' | 'configurator' | 'about' | 'contact' | 'privacy';
+export type Route = 'home' | 'depot' | 'catalog' | 'solutions' | 'configurator' | 'about' | 'contact' | 'privacy' | 'admin';
 export type QualityLevel = 'high' | 'medium' | 'low';

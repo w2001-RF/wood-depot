@@ -20,6 +20,9 @@ import { useUiStore } from './stores/uiStore';
 // The full depot (geometry, textures, controllers) only loads when entered.
 const DepotExperience = lazy(() => import('./components/3d/depot/DepotExperience'));
 
+// The owner's area is never downloaded by visitors.
+const AdminPage = lazy(() => import('./admin/AdminPage'));
+
 /** Mobile: cart + WhatsApp always under the thumb. */
 function MobileDock() {
   const { t } = useT();
@@ -74,12 +77,13 @@ export default function App() {
   }, [status, byId]);
 
   const inDepot = route === 'depot';
+  const inAdmin = route === 'admin';
   return (
     <>
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-[100] focus:bg-white focus:px-3 focus:py-2">
         Aller au contenu
       </a>
-      {!inDepot && <Header overHero={route === 'home'} />}
+      {!inDepot && !inAdmin && <Header overHero={route === 'home'} />}
       <main id="main" key={route} className={inDepot ? '' : 'wd-page-in min-h-screen'}>
         {route === 'home' && <HomePage />}
         {route === 'catalog' && <CatalogPage />}
@@ -88,14 +92,19 @@ export default function App() {
         {route === 'about' && <AboutPage />}
         {route === 'contact' && <ContactPage />}
         {route === 'privacy' && <PrivacyPage />}
+        {inAdmin && (
+          <Suspense fallback={null}>
+            <AdminPage />
+          </Suspense>
+        )}
         {inDepot && (
           <Suspense fallback={<DepotLoading />}>
             <DepotExperience />
           </Suspense>
         )}
       </main>
-      {!inDepot && <Footer />}
-      {!inDepot && <MobileDock />}
+      {!inDepot && !inAdmin && <Footer />}
+      {!inDepot && !inAdmin && <MobileDock />}
       <ProductInspector />
       <CartDrawer />
       <QuoteModal />

@@ -10,6 +10,11 @@ const SUPABASE = `
   create schema auth; grant usage on schema auth, public to anon, authenticated, service_role;
   create table auth.users (id uuid primary key);
   create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.sub', true), '')::uuid $$;
+  create schema storage; grant usage on schema storage to anon, authenticated, service_role;
+  create table storage.buckets (id text primary key, name text not null, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+  create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets, name text);
+  alter table storage.objects enable row level security;
+  grant all on storage.objects to anon, authenticated, service_role;
   alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
   alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;`;
 
@@ -98,6 +103,43 @@ describe('row level security', () => {
     await expect(as('admin', "update quote_requests set phone = '0'")).rejects.toThrow(/permission denied/);
     await expect(as('admin', "delete from products where id = 'planche'")).rejects.toThrow(/permission denied/);
     await expect(as('admin', `insert into admin_profiles (user_id) values ('${USER}')`)).rejects.toThrow(/permission denied/);
+  });
+});
+
+describe('admin writes, as the interface sends them', () => {
+  const cols = 'id, slug, category, name_fr, price, price_type, stock, availability';
+  const upsert = (values: string) =>
+    `insert into products (${cols}) values ${values} on conflict (id) do update set ${cols.split(', ').map((c) => `${c} = excluded.${c}`).join(', ')} returning id`;
+
+  it('imports new and existing products in one statement, for an administrator only', async () => {
+    const sql = upsert("('madrier', 'madrier', 'construction', 'Madrier', 50, 'fixed', null, 'in_stock'), ('neuf', 'neuf', 'construction', 'Neuf', null, 'on_quote', null, 'in_stock')");
+    expect((await as('admin', sql)).rows).toHaveLength(2);
+    await expect(as('user', sql)).rejects.toThrow(/row-level security/);
+    await expect(as('anon', sql)).rejects.toThrow(/permission denied/);
+  });
+  it('saves nothing when one line is refused', async () => {
+    await expect(as('admin', upsert("('neuf', 'neuf', 'construction', 'Neuf', null, 'on_quote', null, 'in_stock'), ('madrier', 'madrier', 'construction', 'Madrier', null, 'on_quote', 0, 'in_stock')"))).rejects.toThrow(/empty_stock/);
+    expect((await as('admin', "select id from products where id = 'neuf'")).rows).toEqual([]);
+  });
+  it('saves the settings over the existing row', async () => {
+    const sql = "insert into business_settings (id, business_name, whatsapp) values (1, 'Dépôt', '212612345678') on conflict (id) do update set id = excluded.id, business_name = excluded.business_name, whatsapp = excluded.whatsapp returning id";
+    expect((await as('admin', sql)).rows).toHaveLength(1);
+    await expect(as('user', sql)).rejects.toThrow(/row-level security/);
+  });
+  it('lets only an administrator add, list and remove product photos', async () => {
+    const add = "insert into storage.objects (bucket_id, name) values ('product-photos', 'madrier/a.webp') returning name";
+    expect((await as('admin', add)).rows).toHaveLength(1);
+    expect((await as('admin', add, 'delete from storage.objects')).affected).toBe(1);
+    for (const role of ['anon', 'user'] as const) await expect(as(role, add), role).rejects.toThrow(/row-level security/);
+    await db.exec(add);
+    for (const role of ['anon', 'user'] as const) {
+      expect((await as(role, 'select * from storage.objects')).rows).toEqual([]);
+      expect((await as(role, 'delete from storage.objects')).affected).toBe(0);
+    }
+  });
+  it('does not open other buckets', async () => {
+    await db.exec("insert into storage.buckets (id, name) values ('autre', 'autre')");
+    await expect(as('admin', "insert into storage.objects (bucket_id, name) values ('autre', 'x')")).rejects.toThrow(/row-level security/);
   });
 });
 

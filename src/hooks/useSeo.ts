@@ -19,6 +19,7 @@ export function useSeo() {
       solutions: `${translate(lang, 'solutions.title')} | ${settings.businessName}`,
       configurator: `${translate(lang, 'config.title')} | ${settings.businessName}`,
       about: `${translate(lang, 'about.title')} | ${settings.businessName}`,
+      admin: `Administration | ${settings.businessName}`,
       privacy: `${translate(lang, 'privacy.title')} | ${settings.businessName}`,
       contact: `${translate(lang, 'contact.title')} | ${settings.businessName}`,
     };

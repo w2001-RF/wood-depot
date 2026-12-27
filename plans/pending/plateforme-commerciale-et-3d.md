@@ -259,7 +259,7 @@ En parallèle possible : 1.1 avec 2.1 ; 2.2 avec 2.5 ; 5.1 à tout moment. Une b
 | 1 Corrections 3D rapides | Fait et mesuré : 362 draw calls à l'entrée (624 avant), 13 matériaux en relief par les deux parcours |
 | 2 Catalogue fiable | Code fait et testé en local. Reste : créer le projet Supabase, appliquer les migrations, renseigner les variables du déploiement |
 | 3 Devis enregistrés | Code fait et testé en local. Reste : déployer `submit-quote` et ses secrets, faire valider le texte de confidentialité, essai réel |
-| 4 Administration | À faire |
+| 4 Administration | Code fait et testé en local, base simulée. Reste : créer le compte du propriétaire, essai réel sur son téléphone |
 | 5 Parcours d'achat | À faire |
 | 6 Visibilité | À faire |
 | 7 3D avancée | À faire |
@@ -273,4 +273,7 @@ En parallèle possible : 1.1 avec 2.1 ; 2.2 avec 2.5 ; 5.1 à tout moment. Une b
 | Tables `orders` et `site_content` | Non créées | Aucun code ne les utilise ; les commandes sont dans « Plus tard » |
 | Fichier `schema.sql` | Remplacé par `supabase/migrations/` | Une seule source pour la structure de la base |
 | Page de confidentialité (3.1) | Rédigée avec deux mentions à compléter : durée de conservation et référence CNDP | Informations connues du propriétaire seulement |
+| Fichiers de l'administration (phase 4) | Tout dans `src/admin/` | Un seul dossier, chargé séparément des pages visiteurs |
+| Catégories (4.5) | Noms et ordre modifiables, sans ajout ni suppression | Chaque catégorie correspond à une zone du dépôt 3D |
+| Mot de passe oublié (4.1) | Réinitialisation depuis Supabase, sans page dédiée | Un seul compte prévu |
 | Recherche (5.2) | Entrée ouvre déjà la fiche, mais seulement pour un produit sans emplacement 3D | Le guidage n'a pas de destination dans ce cas |

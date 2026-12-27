@@ -41,14 +41,28 @@ loading, empty or error message until real products arrive.
 2. Create a Cloudflare Turnstile widget for the site, then set the secrets of the quote function:
    `supabase secrets set TURNSTILE_SECRET_KEY=… IP_HASH_SALT=<long random text> ALLOWED_ORIGINS=https://<site>`
    (origins only, comma-separated, no path), and run `supabase functions deploy submit-quote`.
-3. Create the owner's account in the dashboard (Authentication), then add its id to `admin_profiles`.
-4. Fill `business_settings` and `products`. A price is shown only when `price_type` is `fixed` or
+3. In the dashboard (Authentication), turn public sign-ups off, create the owner's account, then
+   run `insert into admin_profiles (user_id) values ('<account id>');` in the SQL editor.
+4. Fill in the settings and products from `/#/admin`. A price is shown only when `price_type` is `fixed` or
    `indicative`. Withdraw a product with `active = false`; its id can never change.
 
 Visitors can only read active products, categories and settings. Quote requests go through
 `supabase/functions/submit-quote`, which checks them and copies names and prices from the
 database. If it fails, the form says so and WhatsApp still works. `npm test` runs the real
 migrations and security rules in an embedded PostgreSQL.
+
+### Admin area (`/#/admin`)
+
+For the owner, on phone or computer, in French or Arabic: quote requests (status, WhatsApp
+reply), products, photos, settings and category names. No link on the site leads to it, and visitors never download its code
+(`src/admin`). The database rules, not the interface, decide who can read or change data.
+
+- **Photos** are reduced to 1600 px and WebP in the browser, then stored in the public
+  `product-photos` bucket (2 MB maximum).
+- **CSV import**: download the catalogue, edit it in Excel, import it back. Products are matched by
+  `identifiant`, then `reference`; missing columns keep their value. Nothing is saved while a line
+  has an error, and products absent from the file are left alone.
+- **Forgotten password**: reset it from the Supabase dashboard; there is no reset page yet.
 
 ## Demo data
 
