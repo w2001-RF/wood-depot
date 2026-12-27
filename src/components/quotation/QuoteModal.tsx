@@ -1,11 +1,12 @@
-import { ArrowLeft, Check, Copy, Info, X } from 'lucide-react';
+import { ArrowLeft, Check, Copy, Info, LoaderCircle, TriangleAlert, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useQuotation, type QuoteErrors } from '../../hooks/useQuotation';
 import { useT, type TKey } from '../../i18n';
 import { unitLabel } from '../../services/whatsapp';
-import { useUiStore } from '../../stores/uiStore';
-import type { ProjectType } from '../../types';
+import { hashFor, useUiStore } from '../../stores/uiStore';
+import type { ContactMethod, ProjectType } from '../../types';
 import { WhatsAppIcon } from '../ui/WhatsAppIcon';
+import { HumanCheck } from './HumanCheck';
 
 const PROJECTS: ProjectType[] = ['construction', 'greenhouse', 'formwork', 'agriculture', 'charcoal', 'other'];
 
@@ -39,7 +40,7 @@ export function QuoteModal() {
 
   useEffect(() => {
     if (!open) return;
-    q.setSubmitted(null);
+    q.startNew();
     setErrors({});
     setCopied(false);
     window.setTimeout(() => firstRef.current?.focus(), 50);
@@ -57,10 +58,10 @@ export function QuoteModal() {
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = await q.submit();
-    if (!res.ok) {
-      setErrors(res.errors);
-      const first = Object.keys(res.errors)[0];
+    const invalid = await q.submit();
+    if (invalid) {
+      setErrors(invalid);
+      const first = Object.keys(invalid)[0];
       document.getElementById(`q-${first}`)?.focus();
     }
   };
@@ -83,7 +84,7 @@ export function QuoteModal() {
             <h2 id="quote-title" className="font-display text-3xl font-black uppercase tracking-wide">
               {t('quote.title')}
             </h2>
-            <p className="mt-0.5 text-sm text-[#6b4428]">{q.submitted ? t('quote.ready') : t('quote.intro')}</p>
+            <p className="mt-0.5 text-sm text-[#6b4428]">{t(!q.submitted ? (q.stored ? 'quote.introStored' : 'quote.intro') : q.storage === 'saved' ? 'quote.saved' : 'quote.ready')}</p>
           </div>
           <button type="button" onClick={() => setOpen(false)} className="grid h-10 w-10 shrink-0 place-items-center hover:bg-[#ecdfc8]" aria-label={t('cta.close')}>
             <X size={18} />
@@ -146,20 +147,58 @@ export function QuoteModal() {
                   ))}
                 </div>
               </fieldset>
+              {q.form.deliveryRequired && (
+                <Field id="q-deliveryZone" label={t('quote.zone')}>
+                  <input id="q-deliveryZone" maxLength={200} placeholder={t('quote.zonePlaceholder')} value={q.form.deliveryZone} onChange={(e) => set('deliveryZone', e.target.value)} className={inputCls()} />
+                </Field>
+              )}
+              <fieldset>
+                <legend className="mb-1 text-xs font-bold uppercase tracking-wider text-[#6b4428]">{t('quote.contact')}</legend>
+                <div className="flex gap-2">
+                  {(['whatsapp', 'phone'] as ContactMethod[]).map((v) => (
+                    <label key={v} className={`flex h-11 flex-1 cursor-pointer items-center justify-center border text-sm font-semibold ${q.form.contactMethod === v ? 'border-[#1f3a2e] bg-[#1f3a2e] text-[#f6f1e7]' : 'border-[#3a2618]/25 bg-white'}`}>
+                      <input type="radio" name="contactMethod" className="sr-only" checked={q.form.contactMethod === v} onChange={() => set('contactMethod', v)} />
+                      {t(`contactMethod.${v}`)}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
               <Field id="q-message" label={t('quote.message')}>
-                <textarea id="q-message" rows={3} value={q.form.message} onChange={(e) => set('message', e.target.value)} className="w-full border border-[#3a2618]/25 bg-white px-3 py-2 text-[15px] outline-none focus:border-[#1f3a2e] focus:ring-2 focus:ring-[#1f3a2e]/20" />
+                <textarea id="q-message" rows={3} maxLength={2000} value={q.form.message} onChange={(e) => set('message', e.target.value)} className="w-full border border-[#3a2618]/25 bg-white px-3 py-2 text-[15px] outline-none focus:border-[#1f3a2e] focus:ring-2 focus:ring-[#1f3a2e]/20" />
               </Field>
+              <div>
+                <label className="flex cursor-pointer items-start gap-3 text-sm">
+                  <input id="q-consent" type="checkbox" checked={q.form.consent} onChange={(e) => set('consent', e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[#1f3a2e]" aria-invalid={!!errors.consent} aria-describedby={errors.consent ? 'q-consent-err' : undefined} />
+                  <span>
+                    {t('quote.consent')}{' '}
+                    <a href={hashFor('privacy')} target="_blank" rel="noopener" className="underline underline-offset-4">
+                      {t('privacy.title')}
+                    </a>
+                  </span>
+                </label>
+                {errors.consent && (
+                  <p id="q-consent-err" className="mt-1 text-xs font-semibold text-[#a3392b]" role="alert">
+                    {t(errors.consent as TKey)}
+                  </p>
+                )}
+              </div>
+              {q.stored && <HumanCheck box={q.tokens} lang={lang} />}
             </div>
             <footer className="border-t border-[#3a2618]/10 bg-[#efe6d4] px-5 py-4 sm:px-7" style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
-              <button type="submit" className="flex h-12 w-full items-center justify-center gap-2 bg-[#1f3a2e] text-sm font-bold uppercase tracking-wider text-[#f6f1e7] hover:bg-[#2f5a45]">
-                <WhatsAppIcon className="h-4 w-4" />
-                {t('quote.prepare')}
+              <button type="submit" disabled={q.sending} aria-busy={q.sending} className="flex h-12 w-full items-center justify-center gap-2 bg-[#1f3a2e] text-sm font-bold uppercase tracking-wider text-[#f6f1e7] hover:bg-[#2f5a45] disabled:opacity-60">
+                {q.sending ? <LoaderCircle size={16} className="animate-spin" /> : <WhatsAppIcon className="h-4 w-4" />}
+                {t(q.sending ? 'quote.sending' : q.stored ? 'quote.send' : 'quote.prepare')}
               </button>
             </footer>
           </form>
         ) : (
           <div className="flex min-h-0 flex-1 flex-col">
             <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-7">
+              {q.storage === 'failed' && (
+                <p role="alert" className="mb-4 flex gap-2 border-s-4 border-[#a3392b] bg-[#f7e3dc] p-3 text-sm font-semibold text-[#7a2a1f]">
+                  <TriangleAlert size={18} className="mt-0.5 shrink-0" /> {t('quote.notStored')}
+                </p>
+              )}
               <p className="text-xs font-bold uppercase tracking-wider text-[#6b4428]">{t('quote.preview')}</p>
               <div className="relative mt-2 bg-[#e3dccd] p-4">
                 <pre dir="auto" className="ms-auto max-w-[92%] whitespace-pre-wrap bg-[#dcf2c8] p-3 font-sans text-[14px] leading-relaxed text-[#1c1c1c] shadow-sm" data-testid="wa-message">
@@ -172,10 +211,14 @@ export function QuoteModal() {
                   {t('quote.noNumber')}
                 </p>
               )}
-              <p className="mt-2 text-[11px] text-[#6b4428]/80">Réf. {q.submitted.id}</p>
+              {q.submitted.id && (
+                <p className="mt-2 text-[11px] text-[#6b4428]/80">
+                  {t('wa.ref')} {q.submitted.id}
+                </p>
+              )}
             </div>
             <footer className="grid gap-2 border-t border-[#3a2618]/10 bg-[#efe6d4] px-5 py-4 sm:grid-cols-[auto_auto_1fr] sm:px-7" style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
-              <button type="button" onClick={() => q.setSubmitted(null)} className="flex h-12 items-center justify-center gap-2 border border-[#3a2618]/25 px-4 text-sm font-semibold hover:bg-[#ecdfc8]">
+              <button type="button" onClick={q.edit} className="flex h-12 items-center justify-center gap-2 border border-[#3a2618]/25 px-4 text-sm font-semibold hover:bg-[#ecdfc8]">
                 <ArrowLeft size={16} className="rtl:rotate-180" /> {t('quote.edit')}
               </button>
               <button type="button" onClick={copy} className="flex h-12 items-center justify-center gap-2 border border-[#3a2618]/25 px-4 text-sm font-semibold hover:bg-[#ecdfc8]">

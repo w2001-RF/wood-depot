@@ -128,3 +128,21 @@ export function ContactPage() {
     </div>
   );
 }
+
+export function PrivacyPage() {
+  const { t } = useT();
+  const name = useCatalogStore((s) => s.settings.businessName);
+  const sections = ['data', 'use', 'access', 'keep', 'rights'] as const;
+  return (
+    <div className="mx-auto max-w-3xl px-4 pb-20 pt-28 sm:px-6">
+      <h1 className="font-display text-5xl font-black uppercase leading-none tracking-wide sm:text-6xl">{t('privacy.title')}</h1>
+      <p className="mt-6 text-lg">{t('privacy.lead', { name })}</p>
+      {sections.map((s) => (
+        <section key={s} className="mt-8">
+          <h2 className="font-display text-2xl font-extrabold uppercase">{t(`privacy.${s}.t`)}</h2>
+          <p className="mt-1 leading-relaxed text-[#3a2618]">{t(`privacy.${s}.d`)}</p>
+        </section>
+      ))}
+    </div>
+  );
+}

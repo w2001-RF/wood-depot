@@ -74,6 +74,11 @@ function elementBounds(e: ElementDef, product: Product): Bounds3 {
 
 const centerOf = (b: Bounds3): [number, number, number] => [(b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2, (b.minZ + b.maxZ) / 2];
 
+const IN_DEPOT = new Set([...PLACEMENTS, ...greenhouseElements(), ...trellisElements()].map((x) => x.productId));
+
+/** Products added in the admin have no pile until depotLayout.ts gives them one. */
+export const isInDepot = (productId: string) => IN_DEPOT.has(productId);
+
 export function buildDepotWorld(byId: Record<string, Product>): DepotWorld {
   const W = WAREHOUSE;
   const t = W.wallT / 2;

@@ -1,9 +1,11 @@
 import { SlidersHorizontal } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { CatalogNotice } from '../components/catalog/CatalogNotice';
 import { ProductCard } from '../components/catalog/ProductCard';
 import { SearchBox } from '../components/navigation/SearchBox';
+import { useCategoryName } from '../hooks/useCategoryName';
 import { useT } from '../i18n';
-import { useCatalogStore } from '../stores/catalogStore';
+import { selectHasDemoProducts, useCatalogStore } from '../stores/catalogStore';
 import type { Availability, CategoryId, Product, UsageId } from '../types';
 
 type LenBucket = 'short' | 'mid' | 'long' | 'none';
@@ -39,6 +41,10 @@ const toggle = <T,>(set: Set<T>, v: T) => {
 export function CatalogPage() {
   const { t } = useT();
   const products = useCatalogStore((s) => s.products);
+  const categories = useCatalogStore((s) => s.categories);
+  const status = useCatalogStore((s) => s.status);
+  const hasDemoProducts = useCatalogStore(selectHasDemoProducts);
+  const categoryName = useCategoryName();
   const [cats, setCats] = useState<Set<CategoryId>>(new Set());
   const [uses, setUses] = useState<Set<UsageId>>(new Set());
   const [lens, setLens] = useState<Set<LenBucket>>(new Set());
@@ -73,7 +79,7 @@ export function CatalogPage() {
           <SearchBox />
         </div>
       </div>
-      <p className="mt-4 border-s-2 border-[#c99a2e] ps-3 text-xs text-[#6b4428]">{t('demo.data')}</p>
+      {hasDemoProducts && <p className="mt-4 border-s-2 border-[#c99a2e] ps-3 text-xs text-[#6b4428]">{t('demo.data')}</p>}
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[260px_1fr]">
         <aside>
@@ -84,7 +90,7 @@ export function CatalogPage() {
             </span>
           </button>
           <div className={`${showFilters ? 'mt-4 block' : 'hidden'} space-y-6 lg:sticky lg:top-24 lg:mt-0 lg:block`}>
-            <Chips label={t('catalog.category')} values={['construction', 'agriculture', 'greenhouse', 'seasonal'] as CategoryId[]} selected={cats} onToggle={(v) => setCats((s) => toggle(s, v))} render={(v) => t(`cat.${v}` as 'cat.construction')} />
+            <Chips label={t('catalog.category')} values={categories.map((c) => c.id)} selected={cats} onToggle={(v) => setCats((s) => toggle(s, v))} render={categoryName} />
             <Chips label={t('catalog.usage')} values={allUses} selected={uses} onToggle={(v) => setUses((s) => toggle(s, v))} render={(v) => t(`usage.${v}` as 'usage.formwork')} />
             <Chips label={t('catalog.length')} values={['short', 'mid', 'long', 'none'] as LenBucket[]} selected={lens} onToggle={(v) => setLens((s) => toggle(s, v))} render={(v) => t(`catalog.len.${v}` as 'catalog.len.short')} />
             <Chips label={t('catalog.availability')} values={allAvail} selected={avail} onToggle={(v) => setAvail((s) => toggle(s, v))} render={(v) => t(`avail.${v}` as 'avail.in_stock')} />
@@ -96,12 +102,18 @@ export function CatalogPage() {
           </div>
         </aside>
         <section aria-live="polite">
-          <p className="mb-3 text-sm text-[#6b4428]">{t('catalog.count', { n: filtered.length })}</p>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {filtered.map((p) => (
-              <ProductCard key={p.id} product={p} />
-            ))}
-          </div>
+          {status === 'ready' ? (
+            <>
+              <p className="mb-3 text-sm text-[#6b4428]">{t('catalog.count', { n: filtered.length })}</p>
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {filtered.map((p) => (
+                  <ProductCard key={p.id} product={p} />
+                ))}
+              </div>
+            </>
+          ) : (
+            <CatalogNotice />
+          )}
         </section>
       </div>
     </div>

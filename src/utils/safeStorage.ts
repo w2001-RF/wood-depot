@@ -1,11 +1,11 @@
 import type { StateStorage } from 'zustand/middleware';
 
 /** Browser storage that never throws (sandboxed iframes, private mode). Falls back to memory. */
-function make(kind: 'local' | 'session'): StateStorage {
+function make(): StateStorage {
   const memory = new Map<string, string>();
   let real: Storage | null = null;
   try {
-    const s = kind === 'local' ? window.localStorage : window.sessionStorage;
+    const s = window.localStorage;
     s.setItem('__wd_test', '1');
     s.removeItem('__wd_test');
     real = s;
@@ -39,5 +39,4 @@ function make(kind: 'local' | 'session'): StateStorage {
   };
 }
 
-export const safeSession = typeof window !== 'undefined' ? make('session') : undefined;
-export const safeLocal = typeof window !== 'undefined' ? make('local') : undefined;
+export const safeLocal = typeof window !== 'undefined' ? make() : undefined;

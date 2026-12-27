@@ -91,7 +91,10 @@ export function ProjectConfigurator() {
 
   const steps = kind ? STEPS[kind] : [];
   const showResult = kind && step >= steps.length;
-  const lines = useMemo(() => (kind ? estimate({ type: kind, ...values[kind] } as ConfigInput) : []), [kind, values]);
+  const needed = useMemo(() => (kind ? estimate({ type: kind, ...values[kind] } as ConfigInput) : []), [kind, values]);
+  // a product withdrawn from the catalogue can be neither shown nor ordered
+  const lines = useMemo(() => needed.filter((n) => byId[n.productId]), [needed, byId]);
+  const missing = needed.length - lines.length;
   const v = kind ? values[kind] : {};
   const setVal = (key: string, val: string | number) => {
     if (!kind) return;
@@ -193,15 +196,17 @@ export function ProjectConfigurator() {
                 })}
               </tbody>
             </table>
+            {missing > 0 && <p className="mt-3 text-sm font-semibold text-[#8a3b2b]">{t('config.missing', { n: missing })}</p>}
             <div className="mt-6 flex flex-col gap-2 sm:flex-row">
               <button
                 type="button"
+                disabled={!lines.length}
                 onClick={() => {
                   addMany(lines);
                   setAdded(true);
                   toast(t('config.added'));
                 }}
-                className={`flex h-12 flex-1 items-center justify-center gap-2 text-sm font-bold uppercase tracking-wider text-[#f6f1e7] ${added ? 'bg-[#2f7a4f]' : 'bg-[#1c130d] hover:bg-[#3a2618]'}`}
+                className={`flex h-12 flex-1 items-center justify-center gap-2 text-sm font-bold uppercase tracking-wider text-[#f6f1e7] disabled:opacity-40 ${added ? 'bg-[#2f7a4f]' : 'bg-[#1c130d] hover:bg-[#3a2618]'}`}
               >
                 {added ? <Check size={16} /> : <ShoppingCart size={16} />} {t('config.addAll')}
               </button>
@@ -238,7 +243,7 @@ export function ProjectConfigurator() {
           <ul className="mt-2 space-y-1 text-sm">
             {lines.map((ln) => (
               <li key={ln.productId} className="flex justify-between gap-3">
-                <span>{byId[ln.productId] ? l(byId[ln.productId].name) : ln.productId}</span>
+                <span>{l(byId[ln.productId].name)}</span>
                 <span className="font-semibold tabular-nums">{ln.quantity}</span>
               </li>
             ))}

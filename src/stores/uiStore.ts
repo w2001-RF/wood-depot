@@ -10,6 +10,7 @@ const ROUTE_TO_HASH: Record<Route, string> = {
   configurator: 'configurateur',
   about: 'a-propos',
   contact: 'contact',
+  privacy: 'confidentialite',
 };
 const HASH_TO_ROUTE = Object.fromEntries(Object.entries(ROUTE_TO_HASH).map(([r, h]) => [h, r])) as Record<string, Route>;
 

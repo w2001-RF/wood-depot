@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PLACEMENTS, PLAYER, ZONES } from '../src/config/depotLayout';
 import { products } from '../src/data/products';
-import { buildDepotWorld, findPath, zoneAt } from '../src/utils/depotWorld';
+import { buildDepotWorld, findPath, isInDepot, zoneAt } from '../src/utils/depotWorld';
 import { circleIntersectsRect, moveWithCollisions } from '../src/utils/geometry2d';
 
 const byId = Object.fromEntries(products.map((p) => [p.id, p]));
@@ -73,5 +73,23 @@ describe('depot layout', () => {
     const path = findPath(world.nav, hug, { x: -2.3, z: -27.5 });
     expect(path).not.toBeNull();
     expect(path!.length).toBeGreaterThan(1);
+  });
+});
+
+describe('catalogue changes made by the owner', () => {
+  it('a new product stays sellable without a pile in the depot', () => {
+    const more = buildDepotWorld({ ...byId, latte: { ...products[0], id: 'latte' } });
+    expect(more.interactables).toHaveLength(world.interactables.length);
+    expect(isInDepot('latte')).toBe(false);
+    for (const p of products) expect(isInDepot(p.id), p.id).toBe(true);
+  });
+  it('any withdrawn product leaves the rest of the depot intact and reachable', () => {
+    for (const gone of products) {
+      const { [gone.id]: _, ...rest } = byId;
+      const less = buildDepotWorld(rest);
+      expect(less.interactables.some((i) => i.productId === gone.id), gone.id).toBe(false);
+      expect(less.interactables.filter((i) => i.productId !== gone.id)).toHaveLength(world.interactables.filter((i) => i.productId !== gone.id).length);
+    }
+    expect(buildDepotWorld({}).interactables.map((i) => i.kind)).toEqual(['desk']);
   });
 });

@@ -19,10 +19,11 @@ export function buildQuoteMessage(q: QuoteRequest): string {
   if (!q.items.length) lines.push('-');
   lines.push('', t('wa.project'), translate(L, `project.${q.projectType}` as 'project.other'));
   lines.push('', t('wa.city'), q.city.trim());
-  lines.push('', t('wa.delivery'), t(q.deliveryRequired ? 'quote.yes' : 'quote.no'));
-  lines.push('', `${t('wa.name')} ${q.customerName.trim()}`, `${t('wa.phone')} ${q.phone.trim()}`);
+  lines.push('', t('wa.delivery'), t(q.deliveryRequired ? 'quote.yes' : 'quote.no') + (q.deliveryZone ? ` — ${q.deliveryZone}` : ''));
+  lines.push('', `${t('wa.name')} ${q.customerName.trim()}`, `${t('wa.phone')} ${q.phone.trim()}`, `${t('wa.contact')} ${translate(L, `contactMethod.${q.contactMethod}`)}`);
   if (q.message.trim()) lines.push('', t('wa.message'), q.message.trim());
-  lines.push('', `${t('wa.ref')} ${q.id}`, '', t('wa.closing'));
+  if (q.id) lines.push('', `${t('wa.ref')} ${q.id}`);
+  lines.push('', t('wa.closing'));
   return lines.join('\n');
 }
 

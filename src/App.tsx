@@ -8,10 +8,10 @@ import { QuoteModal } from './components/quotation/QuoteModal';
 import { Toaster } from './components/ui/Toaster';
 import { WhatsAppIcon } from './components/ui/WhatsAppIcon';
 import { useSeo } from './hooks/useSeo';
-import { useT } from './i18n';
+import { translate, useT } from './i18n';
 import { CatalogPage } from './pages/CatalogPage';
 import { HomePage } from './pages/HomePage';
-import { AboutPage, ConfiguratorPage, ContactPage } from './pages/OtherPages';
+import { AboutPage, ConfiguratorPage, ContactPage, PrivacyPage } from './pages/OtherPages';
 import { SolutionsPage } from './pages/SolutionsPage';
 import { selectTotalItems, useCartStore } from './stores/cartStore';
 import { useCatalogStore } from './stores/catalogStore';
@@ -50,6 +50,8 @@ export default function App() {
   const lang = useUiStore((s) => s.lang);
   const setRouteFromHash = useUiStore((s) => s.setRouteFromHash);
   const load = useCatalogStore((s) => s.load);
+  const status = useCatalogStore((s) => s.status);
+  const byId = useCatalogStore((s) => s.byId);
   useSeo();
 
   useEffect(() => {
@@ -63,6 +65,13 @@ export default function App() {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
   }, [lang]);
+
+  // the saved cart may hold products withdrawn since the last visit
+  useEffect(() => {
+    if (status !== 'ready') return;
+    const n = useCartStore.getState().keepOnly(byId);
+    if (n) useUiStore.getState().toast(translate(useUiStore.getState().lang, 'cart.withdrawn', { n }), 'info');
+  }, [status, byId]);
 
   const inDepot = route === 'depot';
   return (
@@ -78,6 +87,7 @@ export default function App() {
         {route === 'configurator' && <ConfiguratorPage />}
         {route === 'about' && <AboutPage />}
         {route === 'contact' && <ContactPage />}
+        {route === 'privacy' && <PrivacyPage />}
         {inDepot && (
           <Suspense fallback={<DepotLoading />}>
             <DepotExperience />

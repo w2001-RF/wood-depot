@@ -5,7 +5,7 @@ import type { Product } from '../types';
  * absent ("Sur devis") and stock figures are illustrative. Replace through the
  * repository layer (services/catalogRepository.ts) when real data is available.
  */
-type Seed = Omit<Product, 'slug' | 'price' | 'priceType' | 'image' | 'model3d' | 'isDemo'> &
+type Seed = Omit<Product, 'slug' | 'reference' | 'images' | 'price' | 'priceType' | 'image' | 'model3d' | 'isDemo'> &
   Partial<Pick<Product, 'image' | 'model3d'>>;
 
 const seeds: Seed[] = [
@@ -260,6 +260,8 @@ export const products: Product[] = seeds.map((s) => ({
   model3d: null,
   ...s,
   slug: s.id,
+  reference: null,
+  images: [],
   price: null,
   priceType: 'on_quote',
   isDemo: true,

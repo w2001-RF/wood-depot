@@ -1,0 +1,5 @@
+project_id = "wood-depot"
+
+# Public form: the function checks Turnstile itself, and visitors have no account.
+[functions.submit-quote]
+verify_jwt = false

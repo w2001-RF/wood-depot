@@ -4,6 +4,8 @@ import { useT } from '../i18n';
 import { useCatalogStore } from '../stores/catalogStore';
 import { useUiStore } from '../stores/uiStore';
 import { isWebGLAvailable } from '../utils/webgl';
+import { CatalogNotice } from '../components/catalog/CatalogNotice';
+import { useCategoryName } from '../hooks/useCategoryName';
 import { ProductCard } from '../components/catalog/ProductCard';
 import { Gallery } from '../components/ui/Gallery';
 
@@ -27,6 +29,8 @@ export function HomePage() {
   const { t } = useT();
   const navigate = useUiStore((s) => s.navigate);
   const products = useCatalogStore((s) => s.products);
+  const status = useCatalogStore((s) => s.status);
+  const categoryName = useCategoryName();
   const featured = useMemo(() => products.filter((p) => p.featured).slice(0, 4), [products]);
   const webgl = useMemo(() => isWebGLAvailable(), []);
   const heroRef = useRef<HTMLElement>(null);
@@ -42,10 +46,10 @@ export function HomePage() {
   }, []);
 
   const markets = [
-    { id: 'construction', icon: Warehouse, t: 'cat.construction', d: 'solutions.construction.d', code: 'A' },
-    { id: 'agriculture', icon: Tractor, t: 'cat.agriculture', d: 'solutions.agriculture.d', code: 'B' },
-    { id: 'greenhouse', icon: Sprout, t: 'cat.greenhouse', d: 'solutions.greenhouse.d', code: 'C' },
-    { id: 'seasonal', icon: Flame, t: 'cat.seasonal', d: 'solutions.seasonal.d', code: 'D' },
+    { id: 'construction', icon: Warehouse, d: 'solutions.construction.d', code: 'A' },
+    { id: 'agriculture', icon: Tractor, d: 'solutions.agriculture.d', code: 'B' },
+    { id: 'greenhouse', icon: Sprout, d: 'solutions.greenhouse.d', code: 'C' },
+    { id: 'seasonal', icon: Flame, d: 'solutions.seasonal.d', code: 'D' },
   ] as const;
 
   return (
@@ -92,7 +96,7 @@ export function HomePage() {
                 <m.icon size={26} className="text-[#6b4428]" />
                 <span className="font-display text-4xl font-black text-[#3a2618]/15">{m.code}</span>
               </div>
-              <h3 className="mt-6 font-display text-2xl font-extrabold uppercase">{t(m.t)}</h3>
+              <h3 className="mt-6 font-display text-2xl font-extrabold uppercase">{categoryName(m.id)}</h3>
               <p className="mt-2 text-sm leading-relaxed text-[#6b4428]">{t(m.d)}</p>
               <span className="mt-auto flex items-center gap-1 pt-6 text-xs font-bold uppercase tracking-wider opacity-0 transition group-hover:opacity-100">
                 {t('nav.solutions')} <ArrowRight size={14} className="rtl:rotate-180" />
@@ -125,19 +129,24 @@ export function HomePage() {
         </div>
       </section>
 
-      <section className="mx-auto max-w-7xl px-4 py-20 sm:px-6">
-        <div className="flex items-end justify-between gap-4">
-          <h2 className="font-display text-5xl font-black uppercase tracking-wide">{t('home.featured')}</h2>
-          <button type="button" onClick={() => navigate('catalog')} className="hidden items-center gap-1 text-sm font-bold uppercase tracking-wider sm:flex">
-            {t('cta.catalog')} <ArrowRight size={15} className="rtl:rotate-180" />
-          </button>
-        </div>
-        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {featured.map((p) => (
-            <ProductCard key={p.id} product={p} />
-          ))}
-        </div>
-      </section>
+      {(featured.length > 0 || status !== 'ready') && (
+        <section className="mx-auto max-w-7xl px-4 py-20 sm:px-6">
+          <div className="flex items-end justify-between gap-4">
+            <h2 className="font-display text-5xl font-black uppercase tracking-wide">{t('home.featured')}</h2>
+            <button type="button" onClick={() => navigate('catalog')} className="hidden items-center gap-1 text-sm font-bold uppercase tracking-wider sm:flex">
+              {t('cta.catalog')} <ArrowRight size={15} className="rtl:rotate-180" />
+            </button>
+          </div>
+          <div className="mt-8">
+            <CatalogNotice />
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {featured.map((p) => (
+              <ProductCard key={p.id} product={p} />
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="mx-auto max-w-7xl px-4 pb-20 sm:px-6">
         <h2 className="font-display text-5xl font-black uppercase tracking-wide">{t('home.gallery')}</h2>

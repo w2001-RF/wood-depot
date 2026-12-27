@@ -26,5 +26,6 @@ export const appConfig = {
   seasonalMode: env.VITE_SEASONAL_MODE === 'true',
   dataSource: env.VITE_DATA_SOURCE === 'supabase' ? ('supabase' as const) : ('mock' as const),
   supabaseUrl: (env.VITE_SUPABASE_URL as string | undefined) || null,
+  turnstileSiteKey: (env.VITE_TURNSTILE_SITE_KEY as string | undefined) || null,
   supabaseAnonKey: (env.VITE_SUPABASE_ANON_KEY as string | undefined) || null,
 };
