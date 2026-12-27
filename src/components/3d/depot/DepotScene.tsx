@@ -1,4 +1,5 @@
-import { useMemo } from 'react';
+import { useThree } from '@react-three/fiber';
+import { useLayoutEffect, useMemo } from 'react';
 import { PROPS, ZONES } from '../../../config/depotLayout';
 import { translate } from '../../../i18n';
 import { useCatalogStore } from '../../../stores/catalogStore';
@@ -13,6 +14,22 @@ import { Dust, Ground, Lighting, Trees } from './Environment';
 import { Desk, Forklift, PalletPiles, Truck } from './Props';
 import { CantileverRacks, Greenhouse, Trellis } from './Structures';
 import { Warehouse } from './Warehouse';
+
+/**
+ * Nothing that casts a shadow ever moves, so the shadow map is drawn once and
+ * kept: redrawing it every frame nearly doubles the draw calls. Any prop that
+ * changes the scene content must be listed in `content`, or its shadow goes stale.
+ */
+function FrozenShadows({ content }: { content: unknown[] }) {
+  const gl = useThree((s) => s.gl);
+  const invalidate = useThree((s) => s.invalidate);
+  useLayoutEffect(() => {
+    gl.shadowMap.autoUpdate = false;
+    gl.shadowMap.needsUpdate = true;
+    invalidate();
+  }, [gl, invalidate, ...content]); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
+}
 
 export function DepotScene({ world, mats, quality }: { world: DepotWorld; mats: DepotMaterials; quality: QualityLevel }) {
   const byId = useCatalogStore((s) => s.byId);
@@ -63,6 +80,7 @@ export function DepotScene({ world, mats, quality }: { world: DepotWorld; mats: 
       <GuidePath world={world} />
       <PlayerController world={world} />
       <CinematicIntro />
+      <FrozenShadows content={[world, byId, settings, mats, quality]} />
     </>
   );
 }

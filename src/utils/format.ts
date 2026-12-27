@@ -16,6 +16,13 @@ export function formatDims(p: Product, lang: Lang): string {
   return `${len} × ${num(d.widthCm ?? 0, lang)} ${cm} × ${num(d.thicknessCm ?? 0, lang)} ${cm}`;
 }
 
+/** "45,00 MAD / pièce", "Indicatif : 45,00 MAD / pièce" or "Sur devis". */
+export function formatPrice(p: Product, lang: Lang): string {
+  if (p.priceType === 'on_quote' || p.price === null || p.price <= 0) return translate(lang, 'price.onQuote');
+  const price = translate(lang, 'price.perUnit', { price: num(p.price, lang, 2), unit: translate(lang, `unit.${p.unit}` as 'unit.piece') });
+  return p.priceType === 'indicative' ? translate(lang, 'price.indicative', { price }) : price;
+}
+
 export function formatNumber(n: number, lang: Lang) {
   return num(n, lang);
 }

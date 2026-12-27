@@ -78,6 +78,7 @@ const DPR: Record<QualityLevel, [number, number]> = { high: [1, 1.75], medium: [
 export default function DepotExperience() {
   const { t } = useT();
   const byId = useCatalogStore((s) => s.byId);
+  const catalogReady = useCatalogStore((s) => s.status !== 'loading');
   const world = useMemo(() => buildDepotWorld(byId), [byId]);
   playerRuntime.world = world;
   const webgl = useMemo(() => isWebGLAvailable(), []);
@@ -85,7 +86,11 @@ export default function DepotExperience() {
   const viewMode = useDepotStore((s) => s.viewMode);
   const progress = useDepotStore((s) => s.progress);
   const inspecting = useUiStore((s) => !!s.inspection || s.quoteOpen);
-  const [mats, setMats] = useState<DepotMaterials | null>(getCachedMaterials());
+  // the scene keeps its current quality until the materials of the new one are ready
+  const [loaded, setLoaded] = useState<{ quality: QualityLevel; mats: DepotMaterials } | null>(() => {
+    const mats = getCachedMaterials(quality);
+    return mats && { quality, mats };
+  });
   const [ready, setReady] = useState(false);
   const downgraded = useRef(false);
 
@@ -93,7 +98,7 @@ export default function DepotExperience() {
     const depot = useDepotStore.getState();
     if (!webgl) depot.setViewMode('plan', t('depot.webglMissing'));
     depot.setPhase('loading');
-    depot.setProgress(mats ? 0.85 : 0);
+    depot.setProgress(loaded ? 0.85 : 0);
     return () => {
       const d = useDepotStore.getState();
       d.setPhase('idle');
@@ -105,10 +110,15 @@ export default function DepotExperience() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (viewMode !== '3d' || mats) return;
+    if (viewMode !== '3d' || loaded?.quality === quality) return;
+    const cached = getCachedMaterials(quality);
+    if (cached) {
+      setLoaded({ quality, mats: cached });
+      return;
+    }
     let cancelled = false;
     prepareDepotAssets(quality, (p) => !cancelled && useDepotStore.getState().setProgress(p * 0.85))
-      .then((m) => !cancelled && setMats(m))
+      .then((m) => !cancelled && setLoaded({ quality, mats: m }))
       .catch((e) => {
         console.error('[depot] asset preparation failed', e);
         useDepotStore.getState().setViewMode('plan', translate(useUiStore.getState().lang, 'depot.webglError'));
@@ -116,16 +126,16 @@ export default function DepotExperience() {
     return () => {
       cancelled = true;
     };
-  }, [viewMode, mats, quality]);
+  }, [viewMode, loaded, quality]);
 
   // plan view never waits for 3D assets
   useEffect(() => {
-    if (viewMode === 'plan') {
+    if (viewMode === 'plan' && catalogReady) {
       useDepotStore.getState().setPhase('explore');
       const g = useUiStore.getState().consumeGuide();
       if (g) guideToProduct(g);
     }
-  }, [viewMode]);
+  }, [viewMode, catalogReady]);
 
   const onReady = () => {
     setReady(true);
@@ -140,18 +150,18 @@ export default function DepotExperience() {
 
   const fail = () => useDepotStore.getState().setViewMode('plan', translate(useUiStore.getState().lang, 'depot.webglError'));
 
-  const lowKey = quality === 'low' ? 'low' : 'hi';
+  const sceneQuality = loaded?.quality ?? quality;
   return (
     <div className="fixed inset-0 overflow-hidden bg-[#1c130d]" style={{ height: '100dvh' }}>
-      {viewMode === '3d' && mats && (
+      {viewMode === '3d' && loaded && catalogReady && (
         <SceneBoundary onError={fail}>
           <Canvas
-            key={lowKey}
+            key={sceneQuality === 'low' ? 'low' : 'hi'}
             className="!absolute inset-0"
-            shadows={quality === 'low' ? false : quality === 'high' ? 'soft' : 'percentage'}
-            dpr={DPR[quality]}
+            shadows={sceneQuality === 'low' ? false : sceneQuality === 'high' ? 'soft' : 'percentage'}
+            dpr={DPR[sceneQuality]}
             frameloop={inspecting ? 'demand' : 'always'}
-            gl={{ antialias: quality !== 'low', powerPreference: 'high-performance', stencil: false }}
+            gl={{ antialias: sceneQuality !== 'low', powerPreference: 'high-performance', stencil: false }}
             camera={{ fov: 68, near: 0.05, far: 320, position: [-7, 7.5, 30] }}
             onCreated={({ gl, scene }) => {
               const dbg = (window as unknown as { __wd?: Record<string, unknown> }).__wd;
@@ -173,7 +183,7 @@ export default function DepotExperience() {
                 useUiStore.getState().toast(translate(useUiStore.getState().lang, 'depot.autoQuality'), 'info');
               }}
             />
-            <DepotScene world={world} mats={mats} quality={quality} />
+            <DepotScene world={world} mats={loaded.mats} quality={sceneQuality} />
             {!ready && <ReadySignal onReady={onReady} />}
           </Canvas>
         </SceneBoundary>

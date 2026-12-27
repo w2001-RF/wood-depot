@@ -1,6 +1,7 @@
 import { Check, Maximize, Minus, Plus, RotateCw, ScanLine, X } from 'lucide-react';
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { ZONES } from '../../config/depotLayout';
+import { useCategoryName } from '../../hooks/useCategoryName';
 import { useT } from '../../i18n';
 import { MAX_QTY, selectQtyOf, useCartStore } from '../../stores/cartStore';
 import { useCatalogStore } from '../../stores/catalogStore';
@@ -10,6 +11,7 @@ import { formatCm, formatDims, formatLen } from '../../utils/format';
 import { isWebGLAvailable } from '../../utils/webgl';
 import type { ViewerMode } from '../3d/viewer/ProductViewer3D';
 import { WhatsAppIcon } from '../ui/WhatsAppIcon';
+import { Price } from './Price';
 import { ProductIllustration } from './ProductIllustration';
 
 const ProductViewer3D = lazy(() => import('../3d/viewer/ProductViewer3D'));
@@ -55,6 +57,7 @@ export function QtyStepper({ value, onChange, label }: { value: number; onChange
  */
 export function ProductInspector() {
   const { t, l, lang } = useT();
+  const categoryName = useCategoryName();
   const inspection = useUiStore((s) => s.inspection);
   const inspect = useUiStore((s) => s.inspect);
   const toast = useUiStore((s) => s.toast);
@@ -163,7 +166,7 @@ export function ProductInspector() {
             <div>
               <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#6b4428]">
                 {zone ? `${zone.code} · ` : ''}
-                {t(`cat.${product.category}` as 'cat.construction')}
+                {categoryName(product.category)}
               </p>
               <h2 id="insp-title" className="mt-1 font-display text-3xl font-black uppercase leading-[0.95] tracking-wide text-[#1c130d] sm:text-4xl">
                 {l(product.name)}
@@ -192,7 +195,9 @@ export function ProductInspector() {
               </div>
               <div className="bg-[#f6f1e7] px-3 py-2">
                 <dt className="text-[11px] uppercase tracking-wider text-[#6b4428]">{t('product.price')}</dt>
-                <dd className="font-semibold">{t('price.onQuote')}</dd>
+                <dd className="font-semibold">
+                  <Price product={product} />
+                </dd>
               </div>
             </dl>
             <p className="mt-4 text-[11px] uppercase tracking-wider text-[#6b4428]">{t('product.uses')}</p>

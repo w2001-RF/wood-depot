@@ -16,7 +16,8 @@ export type UsageId =
   | 'barbecue'
   | 'catering';
 export type Availability = 'in_stock' | 'limited' | 'on_order' | 'seasonal';
-export type PriceType = 'on_quote' | 'demo';
+/** `indicative` = shown as a guide, confirmed in the quote. */
+export type PriceType = 'fixed' | 'indicative' | 'on_quote';
 /** How the product is drawn procedurally (3D + illustration). */
 export type ProductShape = 'board' | 'round' | 'bag' | 'bulk';
 export type ProductUnit = 'piece' | 'bag' | 'kg';
@@ -32,18 +33,21 @@ export interface ProductDimensions {
 
 export interface Product {
   id: string;
+  /** the depot's own article code */
+  reference: string | null;
   name: LocalizedText;
   slug: string;
   category: CategoryId;
   description: LocalizedText;
   dimensions: ProductDimensions;
   unit: ProductUnit;
-  /** Never a real price in demo data. null = "Sur devis". */
+  /** MAD per unit. Never set in demo data. Read it through formatPrice(). */
   price: number | null;
   priceType: PriceType;
   stock: number | null;
   availability: Availability;
   image: string | null;
+  images: string[];
   model3d: string | null;
   usage: UsageId[];
   featured: boolean;
@@ -99,12 +103,18 @@ export interface QuoteItem {
   unit: ProductUnit;
 }
 
+export type ContactMethod = 'whatsapp' | 'phone';
+
 export interface QuoteRequest {
-  id: string;
+  /** reference given when the request was stored; null when it could not be */
+  id: string | null;
   customerName: string;
   phone: string;
   city: string;
   deliveryRequired: boolean;
+  /** optional, empty when not given */
+  deliveryZone: string;
+  contactMethod: ContactMethod;
   projectType: ProjectType;
   items: QuoteItem[];
   message: string;
@@ -112,5 +122,5 @@ export interface QuoteRequest {
   language: Lang;
 }
 
-export type Route = 'home' | 'depot' | 'catalog' | 'solutions' | 'configurator' | 'about' | 'contact';
+export type Route = 'home' | 'depot' | 'catalog' | 'solutions' | 'configurator' | 'about' | 'contact' | 'privacy' | 'admin';
 export type QualityLevel = 'high' | 'medium' | 'low';

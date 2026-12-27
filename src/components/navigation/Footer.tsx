@@ -9,13 +9,14 @@ export function Footer() {
   const settings = useCatalogStore((s) => s.settings);
   const hasDemoData = useCatalogStore((s) => s.settings.isDemo || s.products.some((p) => p.isDemo));
   const navigate = useUiStore((s) => s.navigate);
-  const links: [Route, 'nav.depot' | 'nav.catalog' | 'nav.solutions' | 'nav.configurator' | 'nav.about' | 'nav.contact'][] = [
+  const links: [Route, 'nav.depot' | 'nav.catalog' | 'nav.solutions' | 'nav.configurator' | 'nav.about' | 'nav.contact' | 'privacy.title'][] = [
     ['depot', 'nav.depot'],
     ['catalog', 'nav.catalog'],
     ['solutions', 'nav.solutions'],
     ['configurator', 'nav.configurator'],
     ['about', 'nav.about'],
     ['contact', 'nav.contact'],
+    ['privacy', 'privacy.title'],
   ];
   return (
     <footer className="bg-[#1c130d] text-[#ecdfc8]">

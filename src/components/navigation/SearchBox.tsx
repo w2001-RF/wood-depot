@@ -6,6 +6,7 @@ import { searchProducts } from '../../services/search';
 import { useCatalogStore } from '../../stores/catalogStore';
 import { useUiStore } from '../../stores/uiStore';
 import { useDepotStore } from '../../stores/depotStore';
+import { isInDepot } from '../../utils/depotWorld';
 import { formatDims } from '../../utils/format';
 import { guideToProduct } from '../3d/interactions/actions';
 
@@ -30,6 +31,11 @@ export function SearchBox({ variant = 'light', autoFocus = false, onDone }: { va
     const z = categories.find((c) => c.id === catId)?.zoneId;
     const def = ZONES.find((zz) => zz.id === z);
     return def ? `${def.code} · ${t(`zone.${def.id}` as 'zone.desk')}` : '';
+  };
+
+  const view = (id: string) => {
+    setOpen(false);
+    inspect({ productId: id });
   };
 
   const guide = (id: string) => {
@@ -60,7 +66,11 @@ export function SearchBox({ variant = 'light', autoFocus = false, onDone }: { va
               setOpen(false);
               onDone?.();
             }
-            if (e.key === 'Enter' && results[0]) guide(results[0].id);
+            if (e.key === 'Enter' && results[0]) {
+              e.preventDefault(); // or the same key press would activate the button the sheet focuses
+              if (isInDepot(results[0].id)) guide(results[0].id);
+              else view(results[0].id);
+            }
           }}
           placeholder={t('search.placeholder')}
           className="w-full bg-transparent text-sm outline-none placeholder:opacity-60"
@@ -91,19 +101,18 @@ export function SearchBox({ variant = 'light', autoFocus = false, onDone }: { va
                 <div className="flex shrink-0 gap-1">
                   <button
                     type="button"
-                    onClick={() => {
-                      setOpen(false);
-                      inspect({ productId: p.id });
-                    }}
+                    onClick={() => view(p.id)}
                     className="grid h-8 w-8 place-items-center border border-[#3a2618]/20 hover:bg-[#ecdfc8]"
                     aria-label={`${t('cta.view')} ${l(p.name)}`}
                   >
                     <Eye size={15} />
                   </button>
-                  <button type="button" onClick={() => guide(p.id)} className="flex h-8 items-center gap-1 bg-[#1f3a2e] px-2.5 text-xs font-bold uppercase tracking-wide text-[#f6f1e7] hover:bg-[#2f5a45]">
-                    <Navigation size={13} />
-                    {t('cta.guide')}
-                  </button>
+                  {isInDepot(p.id) && (
+                    <button type="button" onClick={() => guide(p.id)} className="flex h-8 items-center gap-1 bg-[#1f3a2e] px-2.5 text-xs font-bold uppercase tracking-wide text-[#f6f1e7] hover:bg-[#2f5a45]">
+                      <Navigation size={13} />
+                      {t('cta.guide')}
+                    </button>
+                  )}
                 </div>
               </div>
             </div>

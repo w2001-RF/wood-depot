@@ -8,10 +8,10 @@ import { QuoteModal } from './components/quotation/QuoteModal';
 import { Toaster } from './components/ui/Toaster';
 import { WhatsAppIcon } from './components/ui/WhatsAppIcon';
 import { useSeo } from './hooks/useSeo';
-import { useT } from './i18n';
+import { translate, useT } from './i18n';
 import { CatalogPage } from './pages/CatalogPage';
 import { HomePage } from './pages/HomePage';
-import { AboutPage, ConfiguratorPage, ContactPage } from './pages/OtherPages';
+import { AboutPage, ConfiguratorPage, ContactPage, PrivacyPage } from './pages/OtherPages';
 import { SolutionsPage } from './pages/SolutionsPage';
 import { selectTotalItems, useCartStore } from './stores/cartStore';
 import { useCatalogStore } from './stores/catalogStore';
@@ -19,6 +19,9 @@ import { useUiStore } from './stores/uiStore';
 
 // The full depot (geometry, textures, controllers) only loads when entered.
 const DepotExperience = lazy(() => import('./components/3d/depot/DepotExperience'));
+
+// The owner's area is never downloaded by visitors.
+const AdminPage = lazy(() => import('./admin/AdminPage'));
 
 /** Mobile: cart + WhatsApp always under the thumb. */
 function MobileDock() {
@@ -50,6 +53,8 @@ export default function App() {
   const lang = useUiStore((s) => s.lang);
   const setRouteFromHash = useUiStore((s) => s.setRouteFromHash);
   const load = useCatalogStore((s) => s.load);
+  const status = useCatalogStore((s) => s.status);
+  const byId = useCatalogStore((s) => s.byId);
   useSeo();
 
   useEffect(() => {
@@ -64,13 +69,21 @@ export default function App() {
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
   }, [lang]);
 
+  // the saved cart may hold products withdrawn since the last visit
+  useEffect(() => {
+    if (status !== 'ready') return;
+    const n = useCartStore.getState().keepOnly(byId);
+    if (n) useUiStore.getState().toast(translate(useUiStore.getState().lang, 'cart.withdrawn', { n }), 'info');
+  }, [status, byId]);
+
   const inDepot = route === 'depot';
+  const inAdmin = route === 'admin';
   return (
     <>
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-[100] focus:bg-white focus:px-3 focus:py-2">
         Aller au contenu
       </a>
-      {!inDepot && <Header overHero={route === 'home'} />}
+      {!inDepot && !inAdmin && <Header overHero={route === 'home'} />}
       <main id="main" key={route} className={inDepot ? '' : 'wd-page-in min-h-screen'}>
         {route === 'home' && <HomePage />}
         {route === 'catalog' && <CatalogPage />}
@@ -78,14 +91,20 @@ export default function App() {
         {route === 'configurator' && <ConfiguratorPage />}
         {route === 'about' && <AboutPage />}
         {route === 'contact' && <ContactPage />}
+        {route === 'privacy' && <PrivacyPage />}
+        {inAdmin && (
+          <Suspense fallback={null}>
+            <AdminPage />
+          </Suspense>
+        )}
         {inDepot && (
           <Suspense fallback={<DepotLoading />}>
             <DepotExperience />
           </Suspense>
         )}
       </main>
-      {!inDepot && <Footer />}
-      {!inDepot && <MobileDock />}
+      {!inDepot && !inAdmin && <Footer />}
+      {!inDepot && !inAdmin && <MobileDock />}
       <ProductInspector />
       <CartDrawer />
       <QuoteModal />

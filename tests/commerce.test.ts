@@ -11,6 +11,8 @@ const q: QuoteRequest = {
   phone: '0612345678',
   city: 'Sidi Slimane',
   deliveryRequired: true,
+  deliveryZone: '',
+  contactMethod: 'whatsapp',
   projectType: 'construction',
   items: [
     { productId: 'madrier', name: 'Madrier bois', quantity: 20, unit: 'piece' },
@@ -39,6 +41,12 @@ describe('WhatsApp quote', () => {
     const ar = buildQuoteMessage({ ...q, id: 'DV-261227-AB12C', language: 'ar', items: [toQuoteItem(madrier, 20, 'ar')] });
     expect(ar).toContain('(4.00 م × 10 سم × 5 سم)');
     expect(ar).toContain('المرجع: DV-261227-AB12C');
+  });
+  it('adds the delivery area and never quotes a reference that does not exist', () => {
+    const m = buildQuoteMessage({ ...q, id: null, deliveryZone: 'Douar Oulad Ali', contactMethod: 'phone' });
+    expect(m).toContain('Livraison :\nOui — Douar Oulad Ali');
+    expect(m).toContain('Me répondre par : Téléphone');
+    expect(m).not.toContain('Référence');
   });
   it('leaves dimensions out when unknown or already in the name', () => {
     const of = (id: string) => products.find((p) => p.id === id)!;

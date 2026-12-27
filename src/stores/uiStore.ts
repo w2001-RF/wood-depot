@@ -10,11 +10,13 @@ const ROUTE_TO_HASH: Record<Route, string> = {
   configurator: 'configurateur',
   about: 'a-propos',
   contact: 'contact',
+  privacy: 'confidentialite',
+  admin: 'admin',
 };
 const HASH_TO_ROUTE = Object.fromEntries(Object.entries(ROUTE_TO_HASH).map(([r, h]) => [h, r])) as Record<string, Route>;
 
 export function routeFromHash(hash: string): Route {
-  const h = hash.replace(/^#\/?/, '').split('?')[0];
+  const h = hash.replace(/^#\/?/, '').split(/[/?]/)[0]; // `#/admin/produits` belongs to admin
   return HASH_TO_ROUTE[h] ?? 'home';
 }
 export const hashFor = (r: Route) => `#/${ROUTE_TO_HASH[r]}`;

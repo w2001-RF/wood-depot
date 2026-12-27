@@ -6,6 +6,7 @@ import { useCatalogStore } from '../../stores/catalogStore';
 import { useUiStore } from '../../stores/uiStore';
 import { formatDims } from '../../utils/format';
 import { unitLabel } from '../../services/whatsapp';
+import { Price } from '../catalog/Price';
 import { QtyStepper } from '../catalog/ProductInspector';
 import { ProductIllustration } from '../catalog/ProductIllustration';
 import { WhatsAppIcon } from '../ui/WhatsAppIcon';
@@ -58,7 +59,9 @@ export function CartDrawer() {
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="font-display text-lg font-extrabold uppercase leading-tight">{l(p.name)}</p>
-                      <p className="text-xs text-[#6b4428]">{formatDims(p, lang)}</p>
+                      <p className="text-xs text-[#6b4428]">
+                        {formatDims(p, lang)} · <Price product={p} />
+                      </p>
                       <div className="mt-2 flex items-center justify-between gap-2">
                         <div className="scale-90 origin-[0_50%] rtl:origin-[100%_50%]">
                           <QtyStepper value={it.quantity} onChange={(n) => setQuantity(p.id, n)} label={`${t('product.quantity')} ${l(p.name)}`} />

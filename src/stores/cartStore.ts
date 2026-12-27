@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { CartItem } from '../types';
-import { safeSession } from '../utils/safeStorage';
+import { safeLocal } from '../utils/safeStorage';
 
 export const MAX_QTY = 9999;
 
@@ -11,15 +11,17 @@ interface CartState {
   addMany: (lines: CartItem[]) => void;
   setQuantity: (productId: string, quantity: number) => void;
   remove: (productId: string) => void;
+  /** Drops products that left the catalogue; returns how many. */
+  keepOnly: (known: Record<string, unknown>) => number;
   clear: () => void;
 }
 
 const clampQty = (q: number) => Math.max(0, Math.min(MAX_QTY, Math.round(q)));
 
-/** Cart persists for the SPA session (sessionStorage, memory fallback). */
+/** The cart survives closing the browser (localStorage, memory fallback). */
 export const useCartStore = create<CartState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       items: [],
       add: (productId, quantity) =>
         set((s) => {
@@ -49,9 +51,15 @@ export const useCartStore = create<CartState>()(
           return { items: s.items.map((i) => (i.productId === productId ? { ...i, quantity: q } : i)) };
         }),
       remove: (productId) => set((s) => ({ items: s.items.filter((i) => i.productId !== productId) })),
+      keepOnly: (known) => {
+        const { items } = get();
+        const kept = items.filter((i) => known[i.productId]);
+        if (kept.length < items.length) set({ items: kept });
+        return items.length - kept.length;
+      },
       clear: () => set({ items: [] }),
     }),
-    { name: 'wd-cart', storage: safeSession ? createJSONStorage(() => safeSession!) : undefined },
+    { name: 'wd-cart', storage: safeLocal ? createJSONStorage(() => safeLocal!) : undefined },
   ),
 );
 
