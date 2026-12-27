@@ -8,7 +8,7 @@ import { useDepotStore } from '../../../stores/depotStore';
 import { useUiStore } from '../../../stores/uiStore';
 import type { QualityLevel } from '../../../types';
 import { buildDepotWorld } from '../../../utils/depotWorld';
-import { isWebGLAvailable } from '../../../utils/webgl';
+import { isWebGLAvailable, watchContextLoss } from '../../../utils/webgl';
 import { PlanView } from '../fallback/PlanView';
 import { DepotHUD } from '../hud/DepotHUD';
 import { guideToProduct } from '../interactions/actions';
@@ -158,10 +158,7 @@ export default function DepotExperience() {
               if (dbg) Object.assign(dbg, { gl, scene });
               gl.toneMapping = THREE.ACESFilmicToneMapping;
               gl.toneMappingExposure = 1.0;
-              gl.domElement.addEventListener('webglcontextlost', (e) => {
-                e.preventDefault();
-                fail();
-              });
+              watchContextLoss(gl.domElement, fail);
             }}
           >
             <PerformanceMonitor

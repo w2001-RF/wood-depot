@@ -16,6 +16,20 @@ export function formatDims(p: Product, lang: Lang): string {
   return `${len} × ${num(d.widthCm ?? 0, lang)} ${cm} × ${num(d.thicknessCm ?? 0, lang)} ${cm}`;
 }
 
+export function formatNumber(n: number, lang: Lang) {
+  return num(n, lang);
+}
+
+/** Dimensions worth repeating in a quote; undefined when unknown or already in the name. */
+export function quoteDims(p: Product, lang: Lang): string | undefined {
+  if (p.shape === 'bulk') return undefined;
+  const d = p.dimensions;
+  const known = p.shape === 'bag' ? d.weightKg : p.shape === 'round' ? d.lengthM && d.diameterCm : d.lengthM && d.widthCm && d.thicknessCm;
+  if (!known) return undefined;
+  const dims = formatDims(p, lang);
+  return p.name[lang].includes(dims) ? undefined : dims;
+}
+
 export function formatLen(m: number, lang: Lang) {
   return `${num(m, lang, 2)} ${lang === 'ar' ? 'م' : 'm'}`;
 }

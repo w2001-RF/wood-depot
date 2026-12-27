@@ -130,6 +130,7 @@ export const fr = {
   'project.other': 'Autre',
 
   'wa.greeting': 'Bonjour,',
+  'wa.ref': 'Référence :',
   'wa.intro': 'Je souhaite demander un devis pour :',
   'wa.project': 'Projet :',
   'wa.city': 'Ville :',
@@ -238,6 +239,7 @@ export const fr = {
   'config.addAll': 'Ajouter la sélection au panier',
   'config.added': 'Sélection ajoutée au panier',
   'config.restart': 'Recommencer',
+  'config.range': 'Entre {min} et {max}',
   'config.length': 'Longueur',
   'config.width': 'Largeur',
   'config.height': 'Hauteur',

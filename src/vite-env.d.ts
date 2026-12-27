@@ -4,6 +4,7 @@ interface ImportMetaEnv {
   readonly VITE_WHATSAPP_NUMBER?: string;
   readonly VITE_BUSINESS_NAME?: string;
   readonly VITE_BUSINESS_PHONE?: string;
+  readonly VITE_SITE_URL?: string;
   readonly VITE_LATITUDE?: string;
   readonly VITE_LONGITUDE?: string;
   readonly VITE_SEASONAL_MODE?: string;

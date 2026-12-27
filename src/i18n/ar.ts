@@ -132,6 +132,7 @@ export const ar: Dict = {
   'project.other': 'آخر',
 
   'wa.greeting': 'السلام عليكم،',
+  'wa.ref': 'المرجع:',
   'wa.intro': 'أرغب في طلب عرض سعر لـ:',
   'wa.project': 'المشروع:',
   'wa.city': 'المدينة:',
@@ -240,6 +241,7 @@ export const ar: Dict = {
   'config.addAll': 'أضف الاختيار إلى السلة',
   'config.added': 'تمت إضافة الاختيار إلى السلة',
   'config.restart': 'البدء من جديد',
+  'config.range': 'بين {min} و {max}',
   'config.length': 'الطول',
   'config.width': 'العرض',
   'config.height': 'الارتفاع',

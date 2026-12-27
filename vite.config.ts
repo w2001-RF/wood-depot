@@ -1,13 +1,20 @@
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
+import { fillSiteMeta } from './src/config/siteMeta.ts';
+
+// Fills the link preview tags of index.html.
+const siteMeta = (mode: string): Plugin => ({
+  name: 'site-meta',
+  transformIndexHtml: { order: 'pre', handler: (html) => fillSiteMeta(html, loadEnv(mode, process.cwd(), 'VITE_')) },
+});
 
 // `--mode single` produces one self-contained index.html (used for the hosted preview).
 export default defineConfig(({ mode }) => ({
   // GitHub Pages serves from /<repo>/ — the workflow sets VITE_BASE.
   base: process.env.VITE_BASE || '/',
-  plugins: [react(), tailwindcss(), ...(mode === 'single' ? [viteSingleFile()] : [])],
+  plugins: [siteMeta(mode), react(), tailwindcss(), ...(mode === 'single' ? [viteSingleFile()] : [])],
   build: {
     outDir: mode === 'single' ? 'dist-single' : 'dist',
     chunkSizeWarningLimit: 1600,
