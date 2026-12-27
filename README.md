@@ -19,6 +19,7 @@ npm run build:single # one self-contained index.html (dist-single/)
 | --- | --- |
 | `VITE_WHATSAPP_NUMBER` | Depot number, digits only (`2126…`). Empty = demo: WhatsApp opens its contact picker. |
 | `VITE_BUSINESS_NAME`, `VITE_BUSINESS_PHONE` | Real identity. Empty = "Wood Depot" flagged as demo. |
+| `VITE_SITE_URL` | Public address used by the link preview (`public/og.jpg`). Empty = the GitHub Pages address. |
 | `VITE_LATITUDE`, `VITE_LONGITUDE` | Exact coordinates. Empty = map shows a search link; nothing is guessed. |
 | `VITE_SEASONAL_MODE` | `true` shows the Eid charcoal campaign in the depot banner. |
 | `VITE_DATA_SOURCE` | `mock` (default) or `supabase` (+ URL / anon key). Schema: `supabase/schema.sql`. |

@@ -8,6 +8,7 @@ import { useCatalogStore } from '../../stores/catalogStore';
 import { useUiStore } from '../../stores/uiStore';
 import { formatDims } from '../../utils/format';
 import { WhatsAppIcon } from '../ui/WhatsAppIcon';
+import { NumberField } from './NumberField';
 
 type Kind = ConfigInput['type'];
 
@@ -144,19 +145,7 @@ export function ProjectConfigurator() {
             </label>
             {cur.kind === 'num' ? (
               <div className="mt-6">
-                <div className="flex items-baseline gap-2">
-                  <input
-                    id={`cfg-${cur.key}`}
-                    type="number"
-                    min={cur.min}
-                    max={cur.max}
-                    step={cur.step}
-                    value={v[cur.key] as number}
-                    onChange={(e) => setVal(cur.key, Math.min(cur.max, Math.max(cur.min, Number(e.target.value) || cur.min)))}
-                    className="w-36 border-b-2 border-[#1c130d] bg-transparent font-display text-6xl font-black tabular-nums outline-none"
-                  />
-                  <span className="font-display text-3xl font-bold text-[#6b4428]">{cur.unit}</span>
-                </div>
+                <NumberField key={`${kind}-${cur.key}`} id={`cfg-${cur.key}`} value={v[cur.key] as number} min={cur.min} max={cur.max} step={cur.step} unit={cur.unit} onChange={(n) => setVal(cur.key, n)} />
                 <input type="range" min={cur.min} max={cur.max} step={cur.step} value={v[cur.key] as number} onChange={(e) => setVal(cur.key, Number(e.target.value))} className="wd-range mt-6 w-full" aria-label={t(cur.label)} />
               </div>
             ) : (

@@ -47,3 +47,16 @@ export function detectQuality(): QualityLevel {
     return 'medium';
   }
 }
+
+/**
+ * Reports a real GPU context loss. React Three Fiber also forces a loss to free
+ * memory shortly after a canvas is unmounted (quality change, leaving the depot):
+ * that canvas is no longer on the page, so it must not be treated as a failure.
+ */
+export function watchContextLoss(canvas: HTMLCanvasElement, onLost: () => void): void {
+  canvas.addEventListener('webglcontextlost', (e) => {
+    if (!canvas.isConnected) return;
+    e.preventDefault();
+    onLost();
+  });
+}

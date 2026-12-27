@@ -17,6 +17,14 @@ export interface EstimateLine {
 
 const up = (n: number) => Math.max(0, Math.ceil(n - 1e-9));
 
+const ROOF_PITCH = (25 * Math.PI) / 180;
+
+/** Stock pieces needed for `count` parts of `partM`: short parts share a piece, long ones join several. */
+function stock(count: number, partM: number, stockM: number): number {
+  const perPiece = Math.floor(stockM / partM + 1e-9);
+  return perPiece >= 1 ? up(count / perPiece) : count * up(partM / stockM);
+}
+
 export function estimate(input: ConfigInput): EstimateLine[] {
   const lines: EstimateLine[] = [];
   const push = (productId: string, quantity: number) => {
@@ -30,11 +38,13 @@ export function estimate(input: ConfigInput): EstimateLine[] {
       const bays = up(input.lengthM / spacing);
       const frames = bays + 1;
       const centralRow = input.widthM > 6 ? frames : 0;
-      push('poteau-serre', frames * 2 + centralRow); // side posts (+ central row for wide spans)
+      const post = input.heightM + 0.5; // 0.5 m anchored in the ground
+      const slope = input.widthM / 2 / Math.cos(ROOF_PITCH);
+      push('poteau-serre', stock(frames * 2 + centralRow, post, 3.5)); // side posts (+ central row for wide spans)
       push('support-serre', frames); // ridge supports
-      push('piece-structure-serre', frames * 2); // roof slopes
+      push('piece-structure-serre', stock(frames * 2, slope, 4)); // roof slopes
       push('traverse-serre', up(input.lengthM / 5) * (3 + (input.widthM > 6 ? 2 : 0))); // eaves + ridge (+ purlins)
-      push('renfort-serre', 8 + bays * 2); // corner + bay bracing
+      push('renfort-serre', (8 + bays * 2) * up(input.heightM / 3)); // corner + bay bracing, one level per 3 m of height
       break;
     }
     case 'formwork': {
@@ -48,7 +58,7 @@ export function estimate(input: ConfigInput): EstimateLine[] {
     case 'construction': {
       const { lengthM: L, widthM: W } = input;
       push('poutre', up(L / 3.5) + 1);
-      const rafterRun = input.roof === 'pitched' ? (W / 2 / Math.cos((25 * Math.PI) / 180)) * 2 : W;
+      const rafterRun = input.roof === 'pitched' ? (W / 2 / Math.cos(ROOF_PITCH)) * 2 : W;
       push('chevron', (up(L / 0.6) + 1) * up(rafterRun / 4));
       push('bois-charpente', up(L / 6) * (input.roof === 'pitched' ? 3 : 2)); // wall plates + ridge
       push('planche', (L * rafterRun) / (4 * 0.2) / 3); // battens / purlin boards estimate

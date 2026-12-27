@@ -1,22 +1,28 @@
 import { translate } from '../i18n';
-import type { Lang, Product, QuoteRequest } from '../types';
+import type { Lang, Product, QuoteItem, QuoteRequest } from '../types';
+import { quoteDims } from '../utils/format';
 
 export function unitLabel(lang: Lang, unit: Product['unit'], qty: number): string {
   return translate(lang, (qty > 1 ? `unit.${unit}.pl` : `unit.${unit}`) as 'unit.piece');
+}
+
+export function toQuoteItem(p: Product, quantity: number, lang: Lang): QuoteItem {
+  const dims = quoteDims(p, lang);
+  return { productId: p.id, name: p.name[lang], ...(dims ? { dims } : {}), quantity, unit: p.unit };
 }
 
 export function buildQuoteMessage(q: QuoteRequest): string {
   const L = q.language;
   const t = (k: Parameters<typeof translate>[1]) => translate(L, k);
   const lines: string[] = [t('wa.greeting'), '', t('wa.intro'), ''];
-  for (const it of q.items) lines.push(`- ${it.name} — ${it.quantity} ${unitLabel(L, it.unit, it.quantity)}`);
+  for (const it of q.items) lines.push(`- ${it.name}${it.dims ? ` (${it.dims})` : ''} — ${it.quantity} ${unitLabel(L, it.unit, it.quantity)}`);
   if (!q.items.length) lines.push('-');
   lines.push('', t('wa.project'), translate(L, `project.${q.projectType}` as 'project.other'));
   lines.push('', t('wa.city'), q.city.trim());
   lines.push('', t('wa.delivery'), t(q.deliveryRequired ? 'quote.yes' : 'quote.no'));
   lines.push('', `${t('wa.name')} ${q.customerName.trim()}`, `${t('wa.phone')} ${q.phone.trim()}`);
   if (q.message.trim()) lines.push('', t('wa.message'), q.message.trim());
-  lines.push('', t('wa.closing'));
+  lines.push('', `${t('wa.ref')} ${q.id}`, '', t('wa.closing'));
   return lines.join('\n');
 }
 

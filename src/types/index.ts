@@ -93,6 +93,8 @@ export type ProjectType = 'construction' | 'greenhouse' | 'formwork' | 'agricult
 export interface QuoteItem {
   productId: string;
   name: string;
+  /** e.g. "4,00 m × 10 cm × 5 cm"; absent when unknown or already in the name */
+  dims?: string;
   quantity: number;
   unit: ProductUnit;
 }

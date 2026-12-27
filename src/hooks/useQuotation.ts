@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { appConfig } from '../config/env';
 import { newQuoteId, quoteRepository } from '../services/quoteService';
-import { buildQuoteMessage, buildWhatsAppUrl, isValidMoroccanPhone } from '../services/whatsapp';
+import { buildQuoteMessage, buildWhatsAppUrl, isValidMoroccanPhone, toQuoteItem } from '../services/whatsapp';
 import { useCartStore } from '../stores/cartStore';
 import { useCatalogStore } from '../stores/catalogStore';
 import { useUiStore } from '../stores/uiStore';
@@ -32,7 +32,7 @@ export function useQuotation() {
       items
         .map((i) => {
           const p = byId[i.productId];
-          return p ? { productId: p.id, name: p.name[lang], quantity: i.quantity, unit: p.unit } : null;
+          return p ? toQuoteItem(p, i.quantity, lang) : null;
         })
         .filter((x): x is NonNullable<typeof x> => !!x),
     [items, byId, lang],

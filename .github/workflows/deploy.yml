@@ -33,6 +33,7 @@ jobs:
           VITE_WHATSAPP_NUMBER: ${{ vars.VITE_WHATSAPP_NUMBER }}
           VITE_BUSINESS_NAME: ${{ vars.VITE_BUSINESS_NAME }}
           VITE_BUSINESS_PHONE: ${{ vars.VITE_BUSINESS_PHONE }}
+          VITE_SITE_URL: ${{ vars.VITE_SITE_URL }}
           VITE_LATITUDE: ${{ vars.VITE_LATITUDE }}
           VITE_LONGITUDE: ${{ vars.VITE_LONGITUDE }}
           VITE_SEASONAL_MODE: ${{ vars.VITE_SEASONAL_MODE }}
