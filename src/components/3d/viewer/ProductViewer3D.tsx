@@ -2,6 +2,7 @@ import { Bounds, ContactShadows, Environment, Lightformer, Line, OrbitControls, 
 import { Canvas, useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { useDepotStore } from '../../../stores/depotStore';
 import type { Lang, Product } from '../../../types';
 import { formatCm, formatLen } from '../../../utils/format';
 import { bagSize } from '../../../utils/stackLayout';
@@ -22,7 +23,7 @@ function pieceDims(p: Product) {
 }
 
 function Piece({ product }: { product: Product }) {
-  const mats = useMemo(() => getMaterialsSync('medium'), []);
+  const mats = useMemo(() => getMaterialsSync(useDepotStore.getState().quality), []);
   const { L, w, t } = pieceDims(product);
   if (product.shape === 'board') return <mesh geometry={boardGeometry(L, w, t)} material={pieceMaterials(product, mats, 0)} castShadow receiveShadow />;
   if (product.shape === 'round') return <mesh geometry={poleGeometry(L, w, 24)} material={pieceMaterials(product, mats, 0)} castShadow receiveShadow />;
@@ -32,7 +33,7 @@ function Piece({ product }: { product: Product }) {
 }
 
 function BulkSample() {
-  const mats = useMemo(() => getMaterialsSync('medium'), []);
+  const mats = useMemo(() => getMaterialsSync(useDepotStore.getState().quality), []);
   const lumps = useMemo(() => {
     const out: { p: [number, number, number]; s: number; r: [number, number, number] }[] = [];
     for (let i = 0; i < 40; i++) {

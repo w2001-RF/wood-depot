@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import * as THREE from 'three';
 import { WAREHOUSE } from '../../../config/depotLayout';
 import { useCatalogStore } from '../../../stores/catalogStore';
+import { useDepotStore } from '../../../stores/depotStore';
 import { prefersReducedMotion } from '../../../utils/webgl';
 import { SUN_POS, tiledPlane } from '../depot/Environment';
 import { HangingSign } from '../depot/Warehouse';
@@ -77,7 +78,7 @@ function CameraDrift() {
 }
 
 function Scene() {
-  const mats = useMemo(() => getMaterialsSync('medium'), []);
+  const mats = useMemo(() => getMaterialsSync(useDepotStore.getState().quality), []);
   const byId = useCatalogStore((s) => s.byId);
   const ground = useMemo(() => tiledPlane(200, 200, 9), []);
   const target = useMemo(() => {
