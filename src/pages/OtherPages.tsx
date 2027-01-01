@@ -1,5 +1,6 @@
 import { Clock, MapPin, MessageSquare, Navigation, Phone, Truck, Users } from 'lucide-react';
 import { ProjectConfigurator } from '../components/configurator/ProjectConfigurator';
+import { Link } from '../components/navigation/Link';
 import { useWhatsAppHref } from '../components/navigation/Header';
 import { Gallery } from '../components/ui/Gallery';
 import { WhatsAppIcon } from '../components/ui/WhatsAppIcon';
@@ -10,7 +11,7 @@ export function ConfiguratorPage() {
   const { t } = useT();
   return (
     <div className="mx-auto max-w-7xl px-4 pb-20 pt-28 sm:px-6">
-      <h1 className="font-display text-6xl font-black uppercase leading-none tracking-wide">{t('config.title')}</h1>
+      <h1 className="font-display text-5xl sm:text-6xl font-black uppercase leading-none tracking-wide">{t('config.title')}</h1>
       <p className="mb-10 mt-2 text-[#6b4428]">{t('config.subtitle')}</p>
       <ProjectConfigurator />
     </div>
@@ -27,7 +28,7 @@ export function AboutPage() {
   return (
     <div className="pb-20 pt-28">
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
-        <h1 className="font-display text-6xl font-black uppercase leading-none tracking-wide">{t('about.title')}</h1>
+        <h1 className="font-display text-5xl sm:text-6xl font-black uppercase leading-none tracking-wide">{t('about.title')}</h1>
         <p className="mt-6 max-w-3xl font-display text-3xl font-bold leading-tight sm:text-4xl">{t('about.lead')}</p>
         <p className="mt-4 max-w-2xl text-[#6b4428]">{t('about.body')}</p>
         <div className="mt-12 grid gap-px border border-[#3a2618]/15 bg-[#3a2618]/15 md:grid-cols-3">
@@ -58,7 +59,7 @@ export function ContactPage() {
   const dirUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(q)}`;
   return (
     <div className="mx-auto max-w-7xl px-4 pb-20 pt-28 sm:px-6">
-      <h1 className="font-display text-6xl font-black uppercase leading-none tracking-wide">{t('contact.title')}</h1>
+      <h1 className="font-display text-5xl sm:text-6xl font-black uppercase leading-none tracking-wide">{t('contact.title')}</h1>
       <div className="mt-10 grid gap-8 lg:grid-cols-[1.3fr_1fr]">
         <div className="relative min-h-[320px] overflow-hidden border border-[#3a2618]/15 bg-[#e3d6bd]">
           {hasCoords ? (
@@ -135,7 +136,7 @@ export function PrivacyPage() {
   const sections = ['data', 'use', 'access', 'keep', 'rights'] as const;
   return (
     <div className="mx-auto max-w-3xl px-4 pb-20 pt-28 sm:px-6">
-      <h1 className="font-display text-5xl font-black uppercase leading-none tracking-wide sm:text-6xl">{t('privacy.title')}</h1>
+      <h1 className="font-display text-4xl font-black uppercase leading-none tracking-wide sm:text-6xl">{t('privacy.title')}</h1>
       <p className="mt-6 text-lg">{t('privacy.lead', { name })}</p>
       {sections.map((s) => (
         <section key={s} className="mt-8">
@@ -143,6 +144,19 @@ export function PrivacyPage() {
           <p className="mt-1 leading-relaxed text-[#3a2618]">{t(`privacy.${s}.d`)}</p>
         </section>
       ))}
+    </div>
+  );
+}
+
+export function NotFoundPage() {
+  const { t } = useT();
+  return (
+    <div className="mx-auto max-w-3xl px-4 pb-20 pt-28 sm:px-6">
+      <h1 className="font-display text-4xl font-black uppercase leading-none tracking-wide sm:text-6xl">{t('notFound.title')}</h1>
+      <p className="mt-4 text-lg text-[#6b4428]">{t('notFound.text')}</p>
+      <Link to="catalog" className="mt-8 inline-flex h-12 items-center bg-[#1c130d] px-6 text-sm font-bold uppercase tracking-wider text-[#f6f1e7] hover:bg-[#3a2618]">
+        {t('cta.catalog')}
+      </Link>
     </div>
   );
 }

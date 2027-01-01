@@ -11,8 +11,10 @@ import { useSeo } from './hooks/useSeo';
 import { translate, useT } from './i18n';
 import { CatalogPage } from './pages/CatalogPage';
 import { HomePage } from './pages/HomePage';
-import { AboutPage, ConfiguratorPage, ContactPage, PrivacyPage } from './pages/OtherPages';
+import { AboutPage, ConfiguratorPage, ContactPage, NotFoundPage, PrivacyPage } from './pages/OtherPages';
+import { ProductPage } from './pages/ProductPage';
 import { SolutionsPage } from './pages/SolutionsPage';
+import { track } from './services/track';
 import { selectTotalItems, useCartStore } from './stores/cartStore';
 import { useCatalogStore } from './stores/catalogStore';
 import { useUiStore } from './stores/uiStore';
@@ -51,47 +53,58 @@ function DepotLoading() {
 export default function App() {
   const route = useUiStore((s) => s.route);
   const lang = useUiStore((s) => s.lang);
-  const setRouteFromHash = useUiStore((s) => s.setRouteFromHash);
+  const slug = useUiStore((s) => s.slug);
+  const follow = useUiStore((s) => s.follow);
   const load = useCatalogStore((s) => s.load);
-  const status = useCatalogStore((s) => s.status);
+  const live = useCatalogStore((s) => s.status === 'ready' && s.refresh === 'done');
   const byId = useCatalogStore((s) => s.byId);
   useSeo();
 
   useEffect(() => {
-    load();
-    const onHash = () => setRouteFromHash();
-    window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
-  }, [load, setRouteFromHash]);
+    void load();
+    window.addEventListener('popstate', follow);
+    return () => window.removeEventListener('popstate', follow);
+  }, [load, follow]);
+
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      if (useUiStore.getState().route !== 'admin' && (e.target as Element).closest?.('a[href^="https://wa.me/"]')) track('whatsapp_click');
+    };
+    document.addEventListener('click', onClick);
+    return () => document.removeEventListener('click', onClick);
+  }, []);
 
   useEffect(() => {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+    document.documentElement.dataset.ready = '';
   }, [lang]);
 
   // the saved cart may hold products withdrawn since the last visit
   useEffect(() => {
-    if (status !== 'ready') return;
+    if (!live) return;
     const n = useCartStore.getState().keepOnly(byId);
     if (n) useUiStore.getState().toast(translate(useUiStore.getState().lang, 'cart.withdrawn', { n }), 'info');
-  }, [status, byId]);
+  }, [live, byId]);
 
   const inDepot = route === 'depot';
   const inAdmin = route === 'admin';
   return (
     <>
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-[100] focus:bg-white focus:px-3 focus:py-2">
-        Aller au contenu
+        {translate(lang, 'nav.skip')}
       </a>
       {!inDepot && !inAdmin && <Header overHero={route === 'home'} />}
-      <main id="main" key={route} className={inDepot ? '' : 'wd-page-in min-h-screen'}>
+      <main id="main" key={slug ?? route} className={inDepot ? '' : 'wd-page-in min-h-screen'}>
         {route === 'home' && <HomePage />}
         {route === 'catalog' && <CatalogPage />}
+        {route === 'product' && <ProductPage />}
         {route === 'solutions' && <SolutionsPage />}
         {route === 'configurator' && <ConfiguratorPage />}
         {route === 'about' && <AboutPage />}
         {route === 'contact' && <ContactPage />}
         {route === 'privacy' && <PrivacyPage />}
+        {route === 'notFound' && <NotFoundPage />}
         {inAdmin && (
           <Suspense fallback={null}>
             <AdminPage />

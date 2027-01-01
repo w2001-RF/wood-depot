@@ -1,8 +1,8 @@
 import { Compass, Ruler } from 'lucide-react';
 import { ProductCard } from '../components/catalog/ProductCard';
+import { Link } from '../components/navigation/Link';
 import { useT } from '../i18n';
 import { useCatalogStore } from '../stores/catalogStore';
-import { useUiStore } from '../stores/uiStore';
 import type { CategoryId } from '../types';
 
 const BLOCKS: { cat: CategoryId; t: 'solutions.construction.t' | 'solutions.agriculture.t' | 'solutions.greenhouse.t' | 'solutions.seasonal.t'; d: 'solutions.construction.d' | 'solutions.agriculture.d' | 'solutions.greenhouse.d' | 'solutions.seasonal.d'; code: string; guide: string }[] = [
@@ -15,11 +15,10 @@ const BLOCKS: { cat: CategoryId; t: 'solutions.construction.t' | 'solutions.agri
 export function SolutionsPage() {
   const { t } = useT();
   const products = useCatalogStore((s) => s.products);
-  const navigate = useUiStore((s) => s.navigate);
   return (
     <div className="pb-20 pt-28">
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
-        <h1 className="font-display text-6xl font-black uppercase leading-none tracking-wide">{t('solutions.title')}</h1>
+        <h1 className="font-display text-5xl sm:text-6xl font-black uppercase leading-none tracking-wide">{t('solutions.title')}</h1>
         <p className="mt-2 text-[#6b4428]">{t('solutions.subtitle')}</p>
       </div>
       {BLOCKS.map((b, i) => (
@@ -30,13 +29,13 @@ export function SolutionsPage() {
               <h2 className="mt-2 font-display text-4xl font-black uppercase leading-none">{t(b.t)}</h2>
               <p className="mt-3 text-[#6b4428]">{t(b.d)}</p>
               <div className="mt-6 flex flex-col gap-2 sm:flex-row lg:flex-col">
-                <button type="button" onClick={() => navigate('depot', { guideProductId: b.guide })} className="flex h-12 items-center justify-center gap-2 bg-[#1c130d] px-5 text-sm font-bold uppercase tracking-wider text-[#f6f1e7] hover:bg-[#3a2618]">
+                <Link to="depot" guideProductId={b.guide} className="flex h-12 items-center justify-center gap-2 bg-[#1c130d] px-5 text-sm font-bold uppercase tracking-wider text-[#f6f1e7] hover:bg-[#3a2618]">
                   <Compass size={16} /> {t('solutions.explore')}
-                </button>
+                </Link>
                 {b.cat !== 'seasonal' && (
-                  <button type="button" onClick={() => navigate('configurator')} className="flex h-12 items-center justify-center gap-2 border border-[#3a2618]/30 px-5 text-sm font-bold uppercase tracking-wider hover:bg-[#ecdfc8]">
+                  <Link to="configurator" className="flex h-12 items-center justify-center gap-2 border border-[#3a2618]/30 px-5 text-sm font-bold uppercase tracking-wider hover:bg-[#ecdfc8]">
                     <Ruler size={16} /> {t('solutions.configure')}
-                  </button>
+                  </Link>
                 )}
               </div>
             </div>

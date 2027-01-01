@@ -34,7 +34,8 @@ beforeEach(() => {
   sent = [];
   answer = () => ok('DV-1');
   vi.spyOn(console, 'warn').mockImplementation(() => {});
-  vi.stubGlobal('fetch', async (_: string, init: RequestInit) => {
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    if (url.includes('/rpc/track_event')) return new Response(null, { status: 204 });
     sent.push(JSON.parse(init.body as string));
     return answer(sent.length);
   });

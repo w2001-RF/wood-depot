@@ -18,14 +18,19 @@ export default defineConfig(({ mode }) => ({
   build: {
     outDir: mode === 'single' ? 'dist-single' : 'dist',
     chunkSizeWarningLimit: 1600,
-    rollupOptions:
+    rolldownOptions:
       mode === 'single'
         ? undefined
         : {
             output: {
-              // three.js and R3F in their own long-cached chunks
-              manualChunks: (id: string) =>
-                id.includes('node_modules/three/') ? 'three' : /node_modules\/(@react-three|three-stdlib)/.test(id) ? 'r3f' : undefined,
+              // React apart from three.js and R3F: a visitor who never opens a 3D view never downloads them
+              codeSplitting: {
+                groups: [
+                  { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler|zustand|use-sync-external-store)[\\/]/, priority: 3 },
+                  { name: 'three', test: /node_modules[\\/]three[\\/]/, priority: 2 },
+                  { name: 'r3f', test: /node_modules[\\/](@react-three|three-stdlib)[\\/]/, priority: 1 },
+                ],
+              },
             },
           },
   },

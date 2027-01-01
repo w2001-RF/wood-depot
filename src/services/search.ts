@@ -79,7 +79,7 @@ function variants(word: string): string[] {
 }
 
 /**
- * Accent-insensitive search over names (fr+ar), slug, category and usages.
+ * Accent-insensitive search over names (fr+ar), slug, reference, category and usages.
  * Understands plurals, common darija spellings and dimensions ("10x5", "4 m", "15 kg").
  * A bare number next to words may be a quantity ("20 madriers"): it only ranks results.
  */
@@ -98,6 +98,7 @@ export function searchProducts(products: Product[], query: string, lang: Lang): 
         p.name.fr,
         p.name.ar,
         p.slug,
+        p.reference ?? '',
         translate(lang, `cat.${p.category}` as 'cat.construction'),
         ...p.usage.map((u) => `${translate('fr', `usage.${u}` as 'usage.formwork')} ${translate('ar', `usage.${u}` as 'usage.formwork')}`),
       ].join(' '),

@@ -105,6 +105,7 @@ export default function DepotExperience() {
       d.setFocused(null);
       d.setHovered(null);
       d.setGuide(null);
+      d.setInspecting(null);
       document.body.style.cursor = '';
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps

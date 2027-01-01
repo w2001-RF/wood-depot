@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { TONES } from '../../../config/woodTones';
 import type { WoodTone } from '../../../types';
 
 /**
@@ -33,12 +34,6 @@ function finish(c: HTMLCanvasElement, repeat = true, srgb = true): THREE.CanvasT
   return t;
 }
 
-export const TONES: Record<WoodTone, { base: string; dark: string; light: string; ring: string }> = {
-  pine: { base: '#c99d66', dark: '#8d6036', light: '#e0b985', ring: '#a6763f' },
-  fir: { base: '#cdb48a', dark: '#93784f', light: '#e3d0a8', ring: '#b0915f' },
-  eucalyptus: { base: '#ad7a52', dark: '#6c4126', light: '#c79466', ring: '#8a5733' },
-  charcoal: { base: '#2a2522', dark: '#141110', light: '#3d3632', ring: '#1d1916' },
-};
 
 function grainNoise(ctx: CanvasRenderingContext2D, w: number, h: number, amount: number, rand: () => number) {
   const img = ctx.getImageData(0, 0, w, h);

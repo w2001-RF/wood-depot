@@ -31,6 +31,11 @@ body {
   overflow-x: hidden;
 }
 
+/* one long word in a big title must not widen a phone screen, whatever font is loaded */
+h1 {
+  overflow-wrap: break-word;
+}
+
 /* Arabic: proper font for running text; display titles switch to Kufi */
 html[lang='ar'] body {
   font-family: var(--font-arabic);
@@ -242,4 +247,14 @@ html[lang='ar'] .font-display {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* ---------- pre-rendered pages (src/prerender.tsx) ---------- */
+/* the content is already on screen when React takes over: do not fade it in again */
+html[data-prerendered] :is(.wd-page-in, .wd-rise) {
+  animation: none;
+}
+/* pages are generated in French: wait for the Arabic text instead of flashing the French one */
+html[data-prerendered][lang='ar']:not([data-ready]) #root {
+  visibility: hidden;
 }

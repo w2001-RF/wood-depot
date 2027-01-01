@@ -1,14 +1,13 @@
 import { useT } from '../../i18n';
 import { useCatalogStore } from '../../stores/catalogStore';
-import { hashFor, useUiStore } from '../../stores/uiStore';
 import type { Route } from '../../types';
 import { LangSwitch, Logo } from './Header';
+import { Link } from './Link';
 
 export function Footer() {
   const { t, l } = useT();
   const settings = useCatalogStore((s) => s.settings);
   const hasDemoData = useCatalogStore((s) => s.settings.isDemo || s.products.some((p) => p.isDemo));
-  const navigate = useUiStore((s) => s.navigate);
   const links: [Route, 'nav.depot' | 'nav.catalog' | 'nav.solutions' | 'nav.configurator' | 'nav.about' | 'nav.contact' | 'privacy.title'][] = [
     ['depot', 'nav.depot'],
     ['catalog', 'nav.catalog'],
@@ -28,17 +27,9 @@ export function Footer() {
         </div>
         <nav className="grid grid-cols-2 gap-2 text-sm" aria-label="Footer">
           {links.map(([r, k]) => (
-            <a
-              key={r}
-              href={hashFor(r)}
-              onClick={(e) => {
-                e.preventDefault();
-                navigate(r);
-              }}
-              className="hover:text-white"
-            >
+            <Link key={r} to={r} className="hover:text-white">
               {t(k)}
-            </a>
+            </Link>
           ))}
         </nav>
         <div className="space-y-3">

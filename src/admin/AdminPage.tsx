@@ -1,7 +1,7 @@
 import { ExternalLink, LogOut } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { LangSwitch } from '../components/navigation/Header';
-import { hashFor } from '../stores/uiStore';
+import { adminTabHref, hrefFor } from '../services/routes';
 import { useAdminT } from './i18n';
 import { ImportPanel } from './ImportPanel';
 import { ProductsPanel } from './ProductsPanel';
@@ -14,7 +14,7 @@ import { CARD, Field, INPUT, Pending, PRIMARY, SECONDARY, SignedOut, hasUnsaved 
 const TABS = ['devis', 'produits', 'import', 'reglages'] as const;
 type Tab = (typeof TABS)[number];
 const PANELS: Record<Tab, () => React.ReactNode> = { devis: QuotesPanel, produits: ProductsPanel, import: ImportPanel, reglages: SettingsPanel };
-const tabFromHash = (): Tab => TABS.find((x) => window.location.hash === `#/admin/${x}`) ?? 'devis';
+const tabFromHash = (): Tab => TABS.find((x) => window.location.hash === adminTabHref(x)) ?? 'devis';
 
 type Access = 'checking' | 'signed_out' | 'refused' | 'admin' | { failure: AdminErrorCode };
 
@@ -90,7 +90,7 @@ export default function AdminPage() {
       <header className="flex flex-wrap items-center gap-2 py-4">
         <h1 className="me-auto font-display text-3xl font-black">{a('title')}</h1>
         <LangSwitch />
-        <a href={hashFor('home')} className={SECONDARY}>
+        <a href={hrefFor('home')} className={SECONDARY}>
           <ExternalLink size={16} /> {a('site')}
         </a>
         {access !== 'signed_out' && configured && (
@@ -121,7 +121,7 @@ export default function AdminPage() {
         <SignedOut.Provider value={leave}>
           <nav className="mb-5 grid grid-cols-4 border-b border-[#3a2618]/20" aria-label={a('title')}>
             {TABS.map((x) => (
-              <a key={x} href={`#/admin/${x}`} aria-current={tab === x ? 'page' : undefined} className={`py-3 text-center text-sm font-bold ${tab === x ? 'border-b-4 border-[#c99a2e]' : 'text-[#6b4428] hover:bg-[#ecdfc8]'}`}>
+              <a key={x} href={adminTabHref(x)} aria-current={tab === x ? 'page' : undefined} className={`py-3 text-center text-sm font-bold ${tab === x ? 'border-b-4 border-[#c99a2e]' : 'text-[#6b4428] hover:bg-[#ecdfc8]'}`}>
                 {a(`tab.${x}`)}
               </a>
             ))}

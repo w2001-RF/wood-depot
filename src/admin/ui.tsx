@@ -1,6 +1,6 @@
 import { LoaderCircle, RotateCcw } from 'lucide-react';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { useUiStore } from '../stores/uiStore';
+import { guardLeaving, useUiStore } from '../stores/uiStore';
 import { useAdminT } from './i18n';
 import { AdminError, type AdminErrorCode } from './session';
 
@@ -72,17 +72,18 @@ export function useUnsaved(dirty: boolean) {
     if (!dirty) return;
     unsaved = true;
     const onClose = (e: BeforeUnloadEvent) => e.preventDefault();
-    // popstate comes before hashchange: once the address is restored, the page has nothing to follow
     const here = window.location.href;
-    const onMove = () => {
-      if (window.location.href !== here && !window.confirm(a('discard'))) history.pushState(null, '', here);
-    };
+    guardLeaving(() => {
+      if (window.location.href === here || window.confirm(a('discard'))) return true;
+      // popstate comes before hashchange: once the address is restored, the tabs have nothing to follow
+      history.pushState(null, '', here);
+      return false;
+    });
     window.addEventListener('beforeunload', onClose);
-    window.addEventListener('popstate', onMove);
     return () => {
       unsaved = false;
+      guardLeaving(null);
       window.removeEventListener('beforeunload', onClose);
-      window.removeEventListener('popstate', onMove);
     };
   }, [dirty, a]);
 }

@@ -1,11 +1,12 @@
 import { LoaderCircle, RotateCcw } from 'lucide-react';
 import { useT } from '../../i18n';
-import { useCatalogStore } from '../../stores/catalogStore';
+import { useCatalogStore, type CatalogStatus } from '../../stores/catalogStore';
 
 /** What to show instead of the product list while there is none: loading, empty or unreachable. */
-export function CatalogNotice() {
+export function CatalogNotice({ as }: { as?: CatalogStatus }) {
   const { t } = useT();
-  const status = useCatalogStore((s) => s.status);
+  const current = useCatalogStore((s) => s.status);
+  const status = as ?? current;
   const load = useCatalogStore((s) => s.load);
   if (status === 'ready') return null;
   if (status === 'loading')

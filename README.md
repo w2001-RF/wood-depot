@@ -9,7 +9,7 @@ products without 3D.
 npm install
 npm run dev          # http://localhost:5173
 npm test             # layout, collision, navigation, quote & configurator tests
-npm run build        # typecheck + production build (dist/)
+npm run build        # typecheck + production build + one HTML page per address (dist/)
 npm run build:single # one self-contained index.html (dist-single/)
 ```
 
@@ -19,7 +19,7 @@ npm run build:single # one self-contained index.html (dist-single/)
 | --- | --- |
 | `VITE_WHATSAPP_NUMBER` | Depot number, digits only (`2126…`). Empty = demo: WhatsApp opens its contact picker. |
 | `VITE_BUSINESS_NAME`, `VITE_BUSINESS_PHONE` | Real identity. Empty = "Wood Depot" flagged as demo. |
-| `VITE_SITE_URL` | Public address used by the link preview (`public/og.jpg`). Empty = the GitHub Pages address. |
+| `VITE_SITE_URL` | Public address: canonical links, link previews, `sitemap.xml`. Empty = the GitHub Pages address. Must be right, or search engines are sent elsewhere. |
 | `VITE_LATITUDE`, `VITE_LONGITUDE` | Exact coordinates. Empty = map shows a search link; nothing is guessed. |
 | `VITE_SEASONAL_MODE` | `true` shows the Eid charcoal campaign in the depot banner. |
 | `VITE_DATA_SOURCE` | `mock` (default, demo catalogue) or `supabase` (real data, see below). |
@@ -43,7 +43,7 @@ loading, empty or error message until real products arrive.
    (origins only, comma-separated, no path), and run `supabase functions deploy submit-quote`.
 3. In the dashboard (Authentication), turn public sign-ups off, create the owner's account, then
    run `insert into admin_profiles (user_id) values ('<account id>');` in the SQL editor.
-4. Fill in the settings and products from `/#/admin`. A price is shown only when `price_type` is `fixed` or
+4. Fill in the settings and products from `/admin`. A price is shown only when `price_type` is `fixed` or
    `indicative`. Withdraw a product with `active = false`; its id can never change.
 
 Visitors can only read active products, categories and settings. Quote requests go through
@@ -51,7 +51,7 @@ Visitors can only read active products, categories and settings. Quote requests 
 database. If it fails, the form says so and WhatsApp still works. `npm test` runs the real
 migrations and security rules in an embedded PostgreSQL.
 
-### Admin area (`/#/admin`)
+### Admin area (`/admin`)
 
 For the owner, on phone or computer, in French or Arabic: quote requests (status, WhatsApp
 reply), products, photos, settings and category names. No link on the site leads to it, and visitors never download its code
@@ -63,6 +63,31 @@ reply), products, photos, settings and category names. No link on the site leads
   `identifiant`, then `reference`; missing columns keep their value. Nothing is saved while a line
   has an error, and products absent from the file are left alone.
 - **Forgotten password**: reset it from the Supabase dashboard; there is no reset page yet.
+
+## Addresses and search engines
+
+Pages have real addresses (`/catalogue`, `/catalogue/madrier`); old `#/…` links are redirected.
+`npm run build` ends with `scripts/prerender.mjs`, which renders each page and each active product to
+HTML (`src/prerender.tsx`), readable without JavaScript, with its own title, description, canonical
+link, structured data and `sitemap.xml`. In the browser the application then takes over.
+
+- **Host:** any static host that serves `x.html` for `/x` and `404.html` for the rest (GitHub Pages,
+  Cloudflare Pages: build command `npm run build`, output `dist`). `404.html` also opens products
+  created since the last build.
+- **With a database**, the build reads the live catalogue and **fails if it cannot**, so the pages online stay
+  as they are. Visitors always see live data; only the HTML read by search engines waits for the next
+  build, every night in `deploy.yml`. GitHub pauses scheduled runs after 60 days without
+  activity in the repository; run the workflow by hand to refresh at once.
+- **Demo products** are marked `noindex` and left out of the sitemap and structured data.
+- `robots.txt` only counts at the root of a domain: on `user.github.io/wood-depot/`, submit the
+  sitemap in Google Search Console.
+- Generated pages are in French; Arabic is shown in the browser and is not indexed separately.
+
+## Measurement
+
+Product views, additions to the cart, quotes started and sent, and WhatsApp clicks are counted per day in
+`daily_counts` (totals only, nothing about the visitor). There is no screen for it yet; in the
+Supabase SQL editor: `select event, product_id, sum(total) from daily_counts where day > current_date - 30 group by 1, 2 order by 3 desc;`
 
 ## Demo data
 
