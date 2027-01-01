@@ -188,6 +188,9 @@ export const PROPS: PropDef[] = [
   { id: 'pal-9', kind: 'pallets', x: 9, z: -50, rotY: 0, count: 4 },
 ];
 
+/** Where the truck's crane sets its pack down, in truck space. The visitor cannot walk there. */
+export const CRANE_PICKUP = { x: 3.5, z: 0.35, y: 0.1, length: 1.3, depth: 4.2, height: 2.2 };
+
 export const PROP_FOOTPRINT: Record<PropDef['kind'], { length: number; depth: number; height: number }> = {
   pallets: { length: 1.2, depth: 1.0, height: 0.144 },
   forklift: { length: 1.2, depth: 2.9, height: 2.3 },

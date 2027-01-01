@@ -1,7 +1,11 @@
 import * as THREE from 'three';
-import type { QualityLevel, WoodTone } from '../../../types';
+import type { Product, QualityLevel, WoodTone } from '../../../types';
+import { withPieceUv } from './boardUv';
 import {
+  type PbrMaps,
   blockWallTexture,
+  charcoalTexture,
+  vineLeafTexture,
   concreteTexture,
   corrugatedTexture,
   endGrainTexture,
@@ -9,14 +13,19 @@ import {
   poleTexture,
   sackTexture,
   shaftTexture,
+  surfaceFrom,
   truckDoorTexture,
   truckFrontTexture,
+  tyreTexture,
   woodSideTexture,
+  wornPaintTexture,
 } from './textures';
+import { leafMaterial } from './foliage';
+import { volumetricShaft } from './volumetric';
 
 /** Shared materials. Generated once per session; every stack reuses them (no per-mesh shader cost). */
 export interface DepotMaterials {
-  woodSide: Record<WoodTone, THREE.MeshStandardMaterial[]>;
+  woodSide: Record<WoodTone, THREE.MeshStandardMaterial>;
   woodEnd: Record<WoodTone, THREE.MeshStandardMaterial>;
   pole: Record<WoodTone, THREE.MeshStandardMaterial>;
   concrete: THREE.MeshStandardMaterial;
@@ -29,6 +38,13 @@ export interface DepotMaterials {
   paintGreen: THREE.MeshStandardMaterial;
   paintOchre: THREE.MeshStandardMaterial;
   paintWhite: THREE.MeshStandardMaterial;
+  chrome: THREE.MeshStandardMaterial;
+  headlight: THREE.MeshStandardMaterial;
+  amberLight: THREE.MeshStandardMaterial;
+  tailLight: THREE.MeshStandardMaterial;
+  windscreen: THREE.MeshStandardMaterial;
+  tyre: THREE.MeshStandardMaterial;
+  rim: THREE.MeshStandardMaterial;
   rubber: THREE.MeshStandardMaterial;
   glass: THREE.MeshStandardMaterial;
   skylight: THREE.MeshStandardMaterial;
@@ -37,6 +53,7 @@ export interface DepotMaterials {
   sack15: THREE.MeshStandardMaterial;
   charcoal: THREE.MeshStandardMaterial;
   plant: THREE.MeshStandardMaterial;
+  stem: THREE.MeshStandardMaterial;
   soil: THREE.MeshStandardMaterial;
   palletWood: THREE.MeshStandardMaterial;
   sticker: THREE.MeshStandardMaterial;
@@ -52,6 +69,12 @@ const std = (p: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardM
 /** 'high' and 'medium' use the same materials and share one set; only 'low' is lighter. */
 type Tier = 'full' | 'low';
 const tierOf = (q: QualityLevel): Tier => (q === 'low' ? 'low' : 'full');
+
+/** What a full PBR material adds to its colour; nothing on the light tier. */
+const maps = (m: PbrMaps, normalScale = 1): THREE.MeshStandardMaterialParameters =>
+  m.surface
+    ? { map: m.map, normalMap: m.normal, normalScale: new THREE.Vector2(normalScale, normalScale), aoMap: m.surface, aoMapIntensity: 0.5, roughnessMap: m.surface, roughness: 1, metalnessMap: m.surface, metalness: 1 }
+    : { map: m.map };
 
 const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
 
@@ -69,9 +92,8 @@ type Lettered = keyof typeof LETTERING;
 
 interface MaterialSet {
   mats: DepotMaterials;
-  steps: (() => void)[];
-  /** index of the next step to run; the set is complete once it reaches steps.length */
-  next: number;
+  /** in order; each is removed as it runs, so the set is complete once empty */
+  steps: Map<string, () => void>;
   /** lettering was drawn before the fonts arrived and must be redrawn */
   letteringStale: boolean;
 }
@@ -88,94 +110,126 @@ function materialSet(quality: QualityLevel): MaterialSet {
   return set;
 }
 
-const isComplete = (set: MaterialSet) => set.next >= set.steps.length;
+const isComplete = (set: MaterialSet) => set.steps.size === 0;
+
+function run(set: MaterialSet, key: string) {
+  const step = set.steps.get(key);
+  set.steps.delete(key);
+  step?.();
+}
 
 /**
  * The single recipe for the shared materials. The depot runs it step by step
- * behind its loading screen; the landing scene and the product viewer run it in one go.
+ * behind its loading screen; a product view only runs the steps of its own wood.
  */
 function createSet(tier: Tier): MaterialSet {
   const low = tier === 'low';
   const S = low ? 256 : 512;
-  // the colour map doubles as a relief map, except on the light tier
-  const relief = (map: THREE.Texture) => (low ? null : map);
-  const tones: WoodTone[] = ['pine', 'fir', 'eucalyptus', 'charcoal'];
-  const steps: (() => void)[] = [];
+  /** colour only on the light tier, all the physical maps otherwise */
+  const physical = (map: THREE.CanvasTexture, strength: number, read: Parameters<typeof surfaceFrom>[2]): PbrMaps =>
+    low ? { map, normal: null, surface: null } : surfaceFrom(map, strength, read);
+  const tones: WoodTone[] = ['pine', 'fir', 'eucalyptus'];
+  const steps = new Map<string, () => void>();
   // filled step by step below; complete once every step has run
   const partial = { woodSide: {}, woodEnd: {}, pole: {} } as unknown as DepotMaterials;
-  const set: MaterialSet = { mats: partial, steps, next: 0, letteringStale: false };
+  const set: MaterialSet = { mats: partial, steps, letteringStale: false };
   const lettering = (name: Lettered) => {
     if (!fontsReady()) set.letteringStale = true;
     return LETTERING[name]();
   };
 
   tones.forEach((tone, ti) => {
-    steps.push(() => {
-      // two face variants per tone so neighbouring boards don't repeat
-      partial.woodSide[tone] = [0, 1].map((v) => {
-        const map = woodSideTexture(tone, S, 100 + ti * 10 + v);
-        // the grain doubles as a relief map: saw marks and growth lines catch the light
-        return std({ map, bumpMap: relief(map), bumpScale: 0.7, roughness: tone === 'charcoal' ? 0.95 : 0.82, metalness: 0 });
-      });
+    steps.set(`side:${tone}`, () => {
+      partial.woodSide[tone] = withPieceUv(std({ roughness: 0.84, ...maps(woodSideTexture(tone, S, 100 + ti * 10, !low)) }), 'face');
     });
-    steps.push(() => {
-      partial.woodEnd[tone] = std({ map: endGrainTexture(tone, S / 2, 200 + ti), roughness: 0.9 });
-      const pm = poleTexture(tone, S, 300 + ti);
-      partial.pole[tone] = std({ map: pm, bumpMap: relief(pm), bumpScale: 1.2, roughness: 0.85 });
+    steps.set(`round:${tone}`, () => {
+      partial.woodEnd[tone] = withPieceUv(std({ map: endGrainTexture(tone, S, 200 + ti), roughness: 0.92 }), 'end');
+      partial.pole[tone] = withPieceUv(std({ roughness: 0.85, ...maps(poleTexture(tone, S, 300 + ti, !low)) }), 'face');
     });
+  });
+  steps.set('burnt', () => {
+    // no timber is sold in this tone; should the catalogue ever ask, it is burnt eucalyptus
+    for (const [group, kind] of [['woodSide', 'face'], ['woodEnd', 'end'], ['pole', 'face']] as const) {
+      const burnt = partial[group].eucalyptus.clone();
+      burnt.color.set('#3c3531');
+      partial[group].charcoal = withPieceUv(burnt, kind);
+    }
   });
 
-  steps.push(() => {
-    const t = concreteTexture(S);
-    t.repeat.set(1, 1);
-    partial.concrete = std({ map: t, bumpMap: relief(t), bumpScale: 0.6, roughness: 0.78, metalness: 0.02 });
-    const p = std({ color: '#efe6d4', roughness: 0.7 });
-    partial.paintLine = p;
+  steps.set('floor', () => {
+    // trowelled slab: stains are smoother, pits and joints sit lower
+    partial.concrete = std({ roughness: 0.78, ...maps(physical(concreteTexture(S), 1.6, (lum) => [lum, 0.5 + lum * 0.45, 0]), 0.8) });
+    partial.paintLine = std({ color: '#efe6d4', roughness: 0.7 });
   });
-  steps.push(() => {
-    const g = groundTexture(S);
-    partial.ground = std({ map: g, bumpMap: relief(g), bumpScale: 1.2, roughness: 1 });
-    const g2 = groundTexture(S, 23);
-    partial.courtyard = std({ map: g2, roughness: 1, color: '#d9c9ae' });
+  steps.set('earth', () => {
+    const earth = (lum: number): [number, number, number] => [lum, 0.9 + lum * 0.1, 0];
+    partial.ground = std({ roughness: 1, ...maps(physical(groundTexture(S), 2.4, earth)) });
+    partial.courtyard = std({ roughness: 1, ...maps(physical(groundTexture(S, 23), 2.4, earth)), color: '#d9c9ae' });
   });
-  steps.push(() => {
-    const roof = corrugatedTexture(256, '#a9aaa4', 12);
-    partial.roof = std({ map: roof, bumpMap: roof, bumpScale: 2, roughness: 0.55, metalness: 0.55, side: THREE.DoubleSide });
-    const wall = corrugatedTexture(256, '#d8cdb8', 14);
-    partial.wallMetal = std({ map: wall, bumpMap: wall, bumpScale: 1.5, roughness: 0.6, metalness: 0.25, side: THREE.DoubleSide });
-    const bw = blockWallTexture(256);
-    partial.wallBlock = std({ map: bw, bumpMap: relief(bw), bumpScale: 1.4, roughness: 0.92 });
+  steps.set('shell', () => {
+    // the sheet's ribs are a real profile; rust (warm pixels) is rough and no longer metallic
+    const sheet = (color: string, ribs: number, metal: number, clean: number, tint: number) =>
+      physical(corrugatedTexture(256, color, ribs), 7, (_lum, warmth, u) => {
+        const rust = Math.min(1, Math.max(0, (warmth - tint) * 6));
+        return [0.5 + 0.4 * Math.sin(u * ribs * Math.PI * 2), clean + rust * 0.35, metal * (1 - rust)];
+      });
+    partial.roof = std({ roughness: 0.55, metalness: 0.55, ...maps(sheet('#a9aaa4', 12, 0.55, 0.5, 0.05)), side: THREE.DoubleSide });
+    partial.wallMetal = std({ roughness: 0.6, metalness: 0.2, ...maps(sheet('#d8cdb8', 14, 0.2, 0.52, 0.16)), side: THREE.DoubleSide });
+    partial.wallBlock = std({ roughness: 0.92, ...maps(physical(blockWallTexture(256), 3, (lum) => [lum, 0.84 + lum * 0.14, 0])) });
   });
-  steps.push(() => {
-    partial.steel = std({ color: '#2f3632', roughness: 0.55, metalness: 0.6 });
-    partial.paintGreen = std({ color: '#1f3a2e', roughness: 0.5, metalness: 0.2 });
-    partial.paintOchre = std({ color: '#c99a2e', roughness: 0.45, metalness: 0.15 });
-    partial.paintWhite = std({ color: '#ece6da', roughness: 0.45, metalness: 0.1 });
-    partial.rubber = std({ color: '#1a1a1a', roughness: 0.9 });
-    partial.glass = std({ color: '#2a3b40', roughness: 0.08, metalness: 0.4, transparent: true, opacity: 0.75 });
+  steps.set('plain', () => {
+    // one worn-paint set, tinted by each material colour; chips show bare metal
+    const worn = low ? null : wornPaintTexture(256, 61);
+    const paint = (color: string, roughness: number) => withPieceUv(std({ color, roughness, ...(worn && maps(worn)) }), 'box');
+    partial.steel = paint('#3b433f', 0.55);
+    partial.paintGreen = paint('#21402f', 0.5);
+    partial.paintOchre = paint('#c99a2e', 0.45);
+    partial.paintWhite = paint('#ece6da', 0.45);
+    partial.chrome = std({ color: '#cfd2d2', roughness: 0.16, metalness: 1 });
+    partial.headlight = std({ color: '#fff3cf', emissive: '#ffe9b8', emissiveIntensity: 2.4, roughness: 0.3 });
+    partial.rubber = std({ color: '#1e1d1c', roughness: 0.92 });
+    partial.glass = std({ color: '#2a3b40', roughness: 0.06, metalness: 0.1, transparent: true, opacity: 0.75 });
     partial.skylight = std({ color: '#fff6e3', emissive: '#fff1d6', emissiveIntensity: 0.9, transparent: true, opacity: 0.55, side: THREE.DoubleSide });
     partial.film = std({ color: '#f3f6f1', roughness: 0.25, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false });
-    partial.charcoal = std({ color: '#1d1a18', roughness: 0.75, metalness: 0.25 });
-    partial.plant = std({ color: '#4f7a3a', roughness: 0.8 });
+    partial.charcoal = withPieceUv(std({ roughness: 0.7, ...maps(charcoalTexture(256, !low), 1.2) }), 'box');
+    partial.tyre = std({ roughness: 0.94, ...maps(tyreTexture(!low)) });
+    partial.rim = std({ color: '#b9bab4', roughness: 0.42, metalness: 0.75 });
+    // glazing seen from outside: a dark mirror of the sky
+    partial.windscreen = std({ color: '#0d1517', roughness: 0.05, metalness: 0, envMapIntensity: 1.6 });
+    partial.amberLight = std({ color: '#ff9d2e', emissive: '#ff8a1a', emissiveIntensity: 1.3, roughness: 0.35 });
+    partial.tailLight = std({ color: '#b3201a', emissive: '#d0160f', emissiveIntensity: 0.9, roughness: 0.35 });
+    partial.plant = leafMaterial(vineLeafTexture(), !low);
+    partial.stem = std({ color: '#6a513a', roughness: 0.95 });
     partial.soil = std({ color: '#5a4330', roughness: 1 });
-    partial.sticker = std({ color: '#8a6a45', roughness: 0.95 });
-    partial.strap = std({ color: '#1d2a33', roughness: 0.4, metalness: 0.1 });
+    partial.strap = std({ color: '#1d2a33', roughness: 0.4 });
+    // pallets, bearers and spacers: weathered offcuts sharing one texture set
+    const rough = woodSideTexture('fir', 256, 77, !low);
+    partial.palletWood = withPieceUv(std({ roughness: 0.9, ...maps(rough), color: '#cdbb98' }), 'box');
+    partial.sticker = withPieceUv(std({ roughness: 0.95, ...maps(rough), color: '#93806a' }), 'box');
+  });
+  steps.set('livery', () => {
     partial.truckDoor = std({ map: lettering('truckDoor'), roughness: 0.5, metalness: 0.2 });
     partial.truckFront = std({ map: lettering('truckFront'), roughness: 0.5, metalness: 0.2 });
-    partial.palletWood = std({ map: woodSideTexture('fir', 256, 77), color: '#d8c7a5', roughness: 0.9 });
   });
-  steps.push(() => {
-    partial.sack5 = std({ map: lettering('sack5'), roughness: 0.85 });
-    partial.sack15 = std({ map: lettering('sack15'), roughness: 0.85 });
-    partial.shaft = new THREE.MeshBasicMaterial({
-      map: shaftTexture(),
-      transparent: true,
-      opacity: low ? 0 : 0.16,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      side: THREE.DoubleSide,
-      toneMapped: false,
-    });
+  steps.set('sacks', () => {
+    // woven polypropylene: threads in relief, the printed label flatter and glossier
+    const woven = (name: 'sack5' | 'sack15') => {
+      const map = lettering(name);
+      return std({ roughness: 0.85, ...maps(physical(map, 2.6, (lum, warmth) => [lum, warmth < 0 ? 0.55 : 0.84, 0])), map });
+    };
+    partial.sack5 = woven('sack5');
+    partial.sack15 = woven('sack15');
+    partial.shaft = volumetricShaft(
+      new THREE.MeshBasicMaterial({
+        map: shaftTexture(),
+        transparent: true,
+        opacity: low ? 0 : 0.16,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        toneMapped: false,
+      }),
+    );
   });
 
   return set;
@@ -189,9 +243,10 @@ export async function prepareDepotAssets(quality: QualityLevel, onProgress: (p: 
     /* fonts are optional for canvas text */
   }
   const set = materialSet(quality);
-  while (!isComplete(set)) {
-    set.steps[set.next++]();
-    onProgress(set.next / set.steps.length);
+  const total = set.steps.size;
+  for (const key of [...set.steps.keys()]) {
+    run(set, key);
+    onProgress(1 - set.steps.size / total);
     await nextFrame();
   }
   if (set.letteringStale && fontsReady()) {
@@ -211,9 +266,26 @@ export function getCachedMaterials(quality: QualityLevel): DepotMaterials | null
   return set && isComplete(set) && !set.letteringStale ? set.mats : null;
 }
 
-/** Synchronous variant for the landing scene and the product viewer. */
+/** What one product needs, ready at once: its own wood or sacks, not the whole depot. */
+export function getProductMaterials(product: Pick<Product, 'shape' | 'woodTone'>, quality: QualityLevel, pile = false): DepotMaterials {
+  const set = materialSet(quality);
+  const { shape, woodTone: tone } = product;
+  const keys: string[] = [];
+  if (shape === 'bag') keys.push('sacks', 'plain');
+  else if (shape === 'bulk') keys.push('plain');
+  else {
+    const wood = tone === 'charcoal' ? 'eucalyptus' : tone;
+    keys.push(`side:${wood}`, `round:${wood}`);
+    if (tone === 'charcoal') keys.push('burnt');
+    if (pile) keys.push('plain');
+  }
+  for (const key of keys) run(set, key);
+  return set.mats;
+}
+
+/** Everything at once: blocks for most of a second, so only for tests and tools. */
 export function getMaterialsSync(quality: QualityLevel): DepotMaterials {
   const set = materialSet(quality);
-  while (!isComplete(set)) set.steps[set.next++]();
+  for (const key of [...set.steps.keys()]) run(set, key);
   return set.mats;
 }

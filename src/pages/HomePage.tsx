@@ -10,7 +10,12 @@ import { ProductCard } from '../components/catalog/ProductCard';
 import { Link } from '../components/navigation/Link';
 import { Gallery } from '../components/ui/Gallery';
 
-const LandingScene = lazy(() => import('../components/3d/landing/LandingScene'));
+const LandingScene = lazy(async () => {
+  const scene = await import('../components/3d/landing/LandingScene');
+  // the drawn hero stays up while the materials are prepared, frame by frame
+  await scene.prepareLanding();
+  return scene;
+});
 
 function HeroFallback() {
   return (

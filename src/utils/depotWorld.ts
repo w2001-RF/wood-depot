@@ -1,4 +1,5 @@
 import {
+  CRANE_PICKUP,
   GREENHOUSE,
   NAV_NODES,
   PLACEMENTS,
@@ -133,6 +134,12 @@ export function buildDepotWorld(byId: Record<string, Product>): DepotWorld {
     const f = PROP_FOOTPRINT[p.kind];
     const h = p.kind === 'pallets' ? (p.count ?? 1) * f.height : f.height;
     colliders.push(col(p.id, rotatedFootprint(p.x, p.z, f.length, f.depth, p.rotY), h, p.kind !== 'pallets'));
+    if (p.kind === 'truck') {
+      const k = CRANE_PICKUP;
+      const c = Math.cos(p.rotY);
+      const s = Math.sin(p.rotY);
+      colliders.push(col(`${p.id}-pickup`, rotatedFootprint(p.x + k.x * c + k.z * s, p.z - k.x * s + k.z * c, k.length, k.depth, p.rotY), k.height));
+    }
   }
 
   // product stacks

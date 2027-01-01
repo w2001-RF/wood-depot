@@ -1,30 +1,34 @@
 import { Line } from '@react-three/drei';
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useCallback, useMemo } from 'react';
 import * as THREE from 'three';
+import { mergeBufferGeometries } from 'three-stdlib';
 import { GREENHOUSE, RACK, RACKS, TRELLIS, type ElementDef } from '../../../config/depotLayout';
 import { MatrixInstances, mtx } from './Environment';
 import { boardGeometry, pieceMaterials } from '../products/pieceGeometry';
 import type { Product, QualityLevel } from '../../../types';
 import type { DepotMaterials } from '../materials/materials';
+import { foliageGeometry } from '../materials/foliage';
 import { rng } from '../materials/textures';
 import { InteractiveElementGroup } from '../interactions/InteractiveProduct';
 
-function Scatter({ geometry, material, mats, count, place }: { geometry: THREE.BufferGeometry; material: THREE.Material; mats?: unknown; count: number; place: (i: number, o: THREE.Object3D) => void }) {
-  void mats;
-  const ref = useRef<THREE.InstancedMesh>(null);
-  useLayoutEffect(() => {
-    const m = ref.current;
-    if (!m) return;
+/** Planted clumps of leaves, each with its own shade of green. */
+function Crop({ mats, count, cards, seed, place }: { mats: DepotMaterials; count: number; cards: number; seed: number; place: (i: number, o: THREE.Object3D, r: () => number) => void }) {
+  const geometry = useMemo(() => foliageGeometry(cards), [cards]);
+  const { matrices, colors } = useMemo(() => {
+    const r = rng(seed);
     const o = new THREE.Object3D();
+    const matrices: THREE.Matrix4[] = [];
+    const colors: THREE.Color[] = [];
     for (let i = 0; i < count; i++) {
-      place(i, o);
+      place(i, o, r);
       o.updateMatrix();
-      m.setMatrixAt(i, o.matrix);
+      matrices.push(o.matrix.clone());
+      const v = 0.82 + r() * 0.3;
+      colors.push(new THREE.Color(v * (0.92 + r() * 0.16), v, v * 0.92));
     }
-    m.instanceMatrix.needsUpdate = true;
-    m.computeBoundingSphere();
-  }, [count, place]);
-  return <instancedMesh ref={ref} args={[geometry, material, count]} castShadow receiveShadow raycast={() => null} />;
+    return { matrices, colors };
+  }, [count, seed, place]);
+  return <MatrixInstances geometry={geometry} material={mats.plant} matrices={matrices} colors={colors} castShadow receiveShadow />;
 }
 
 /** Groups pieces by product + length so each group is one instanced mesh. */
@@ -73,18 +77,17 @@ export function Greenhouse({ elements, byId, mats, quality }: { elements: Elemen
     s.closePath();
     return new THREE.ShapeGeometry(s);
   }, [Wd, g.eave, g.ridge]);
-  const plantGeo = useMemo(() => new THREE.SphereGeometry(0.17, 9, 7), []);
-  const r = useMemo(() => rng(17), []);
-  const plantCount = quality === 'low' ? 24 : 64;
-  const placePlant = useMemo(
-    () => (i: number, o: THREE.Object3D) => {
-      const bed = i % 2 ? 12.25 : 10.15;
-      const z = -25 + (Math.floor(i / 2) / (plantCount / 2)) * 6;
-      o.position.set(bed + (r() - 0.5) * 0.5, 0.48 + r() * 0.1, z + r() * 0.15);
-      o.scale.set(0.9 + r() * 0.6, 0.8 + r() * 0.9, 0.9 + r() * 0.6);
+  const plantCount = quality === 'low' ? 24 : 56;
+  const placePlant = useCallback(
+    (i: number, o: THREE.Object3D, r: () => number) => {
+      // two staggered lines of plants per bed
+      const k = Math.floor(i / 2);
+      const size = 0.24 + r() * 0.09;
+      o.position.set((i % 2 ? 12.25 : 10.15) + (k % 2 ? 0.2 : -0.2) + (r() - 0.5) * 0.06, 0.38 + size * 0.95, -24.9 + (k / (plantCount / 2)) * 5.9 + r() * 0.08);
+      o.scale.set(size, size * (1.15 + r() * 0.5), size);
       o.rotation.set(0, r() * 6, 0);
     },
-    [plantCount, r],
+    [plantCount],
   );
   return (
     <group>
@@ -118,7 +121,7 @@ export function Greenhouse({ elements, byId, mats, quality }: { elements: Elemen
           <boxGeometry args={[0.9, 0.4, 6.4]} />
         </mesh>
       ))}
-      <Scatter geometry={plantGeo} material={mats.plant} count={plantCount} place={placePlant} />
+      <Crop mats={mats} count={plantCount} cards={quality === 'low' ? 10 : 20} seed={17} place={placePlant} />
     </group>
   );
 }
@@ -135,26 +138,38 @@ export function Trellis({ elements, byId, mats, quality }: { elements: ElementDe
     });
     return out;
   }, []);
-  const leafGeo = useMemo(() => new THREE.SphereGeometry(0.22, 9, 7), []);
-  const r = useMemo(() => rng(29), []);
-  const n = quality === 'low' ? 30 : 90;
-  const placeLeaf = useMemo(
-    () => (i: number, o: THREE.Object3D) => {
-      const x = TRELLIS.rowsX[i % 2] + (r() - 0.5) * 1.1;
-      const z = TRELLIS.postsZ[0] + r() * (TRELLIS.postsZ[3] - TRELLIS.postsZ[0]);
-      o.position.set(x, 1.2 + r() * 0.75, z);
-      o.scale.set(0.7 + r(), 0.5 + r() * 0.6, 0.7 + r());
-      o.rotation.set(r(), r() * 6, r());
+  const n = quality === 'low' ? 36 : 96;
+  const placeLeaf = useCallback(
+    (i: number, o: THREE.Object3D, r: () => number) => {
+      // a flat canopy trained along the wires, thinner at the edges
+      const across = (r() - 0.5) * 1.2;
+      const along = (Math.floor(i / 2) + r()) / (n / 2);
+      const size = 0.3 + r() * 0.14;
+      o.position.set(TRELLIS.rowsX[i % 2] + across, TRELLIS.barY + 0.04 - Math.abs(across) * 0.25 + (r() - 0.5) * 0.16, TRELLIS.postsZ[0] + along * (TRELLIS.postsZ[3] - TRELLIS.postsZ[0]));
+      o.scale.set(size, size * (0.6 + r() * 0.4), size * 1.2);
+      o.rotation.set((r() - 0.5) * 0.5, r() * 6, (r() - 0.5) * 0.5);
     },
-    [r],
+    [n],
   );
+  // one vine per post: it climbs beside the wood, then spreads under the wires
+  const vines = useMemo(() => {
+    const r = rng(31);
+    const tubes = TRELLIS.rowsX.flatMap((x) =>
+      TRELLIS.postsZ.map((z) => {
+        const points = [0, 0.3, 0.6, 0.85, 1].map((k) => new THREE.Vector3(x + 0.16 + (r() - 0.5) * 0.1 - k * 0.08, k * TRELLIS.barY, z + 0.14 + (r() - 0.5) * 0.12 + (k === 1 ? 0.25 : 0)));
+        return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 14, 0.022, 6);
+      }),
+    );
+    return mergeBufferGeometries(tubes)!;
+  }, []);
   return (
     <group>
       <ElementGroups elements={elements} byId={byId} mats={mats} quality={quality} />
       {wires.map((w, i) => (
         <Line key={i} points={w} color="#8b8f8a" lineWidth={1} />
       ))}
-      <Scatter geometry={leafGeo} material={mats.plant} count={n} place={placeLeaf} />
+      <Crop mats={mats} count={n} cards={quality === 'low' ? 10 : 22} seed={29} place={placeLeaf} />
+      <mesh geometry={vines} material={mats.stem} castShadow raycast={() => null} />
       {TRELLIS.rowsX.map((x) => (
         <mesh key={x} position={[x, 0.01, (TRELLIS.postsZ[0] + TRELLIS.postsZ[3]) / 2]} rotation-x={-Math.PI / 2} material={mats.soil} receiveShadow raycast={() => null}>
           <planeGeometry args={[1.4, 10.5]} />
@@ -173,7 +188,7 @@ export function CantileverRacks({ byId, mats, quality }: { byId: Record<string, 
     const r = rng(53);
     const uprights: THREE.Matrix4[] = [];
     const arms: THREE.Matrix4[] = [];
-    const loads = new Map<string, { m: THREE.Matrix4[][]; c: THREE.Color[][] }>();
+    const loads = new Map<string, { m: THREE.Matrix4[]; c: THREE.Color[] }>();
     const levels = quality === 'low' ? RACK.levels.slice(0, 2) : RACK.levels;
     for (const rk of RACKS) {
       const p = byId[rk.productId];
@@ -190,7 +205,7 @@ export function CantileverRacks({ byId, mats, quality }: { byId: Record<string, 
       const t = (p.dimensions.thicknessCm ?? 5) / 100;
       const cols = Math.max(2, Math.floor((RACK.reach - 0.15) / (w + 0.006)));
       const rows = Math.max(2, Math.floor(0.62 / (t + 0.006)));
-      const entry = loads.get(p.id) ?? { m: [[], []], c: [[], []] };
+      const entry = loads.get(p.id) ?? { m: [], c: [] };
       loads.set(p.id, entry);
       const zc = (rk.z0 + rk.z1) / 2;
       for (const y of levels) {
@@ -201,10 +216,9 @@ export function CantileverRacks({ byId, mats, quality }: { byId: Record<string, 
           for (let c = 0; c < cols; c++) {
             if (row === Math.floor(rows * fill) - 1 && r() < 0.4) continue;
             const x = rk.x + rk.dir * (0.12 + (c + 0.5) * (w + 0.006));
-            const v = (row + c) % 2;
-            entry.m[v].push(mtx([x, y + t / 2 + row * (t + 0.006), zc + (r() - 0.5) * 0.12], [0, Math.PI / 2 + (r() < 0.5 ? Math.PI : 0), 0]));
+            entry.m.push(mtx([x, y + t / 2 + row * (t + 0.006), zc + (r() - 0.5) * 0.12], [r() < 0.5 ? Math.PI : 0, Math.PI / 2 + (r() < 0.5 ? Math.PI : 0), 0, 'YXZ']));
             const k = 0.82 + r() * 0.26;
-            entry.c[v].push(new THREE.Color(k, k * (0.97 + r() * 0.04), k * (0.93 + r() * 0.05)));
+            entry.c.push(new THREE.Color(k, k * (0.97 + r() * 0.04), k * (0.93 + r() * 0.05)));
           }
         }
       }
@@ -220,8 +234,8 @@ export function CantileverRacks({ byId, mats, quality }: { byId: Record<string, 
       {data.loads.map(([id, ld]) => {
         const p = byId[id];
         const zLen = 4.4;
-        const geo = boardGeometry(Math.min(p.dimensions.lengthM ?? 4, zLen), (p.dimensions.widthCm ?? 10) / 100, (p.dimensions.thicknessCm ?? 5) / 100);
-        return [0, 1].map((v) => <MatrixInstances key={`${id}${v}`} geometry={geo} material={pieceMaterials(p, mats, v)} matrices={ld.m[v]} colors={ld.c[v]} castShadow={shadows} receiveShadow />);
+        const geo = boardGeometry(Math.min(p.dimensions.lengthM ?? 4, zLen), (p.dimensions.widthCm ?? 10) / 100, (p.dimensions.thicknessCm ?? 5) / 100, 'plain');
+        return <MatrixInstances key={id} geometry={geo} material={pieceMaterials(p, mats)} matrices={ld.m} colors={ld.c} castShadow={shadows} receiveShadow />;
       })}
     </group>
   );

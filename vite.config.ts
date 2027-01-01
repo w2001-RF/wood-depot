@@ -10,12 +10,20 @@ const siteMeta = (mode: string): Plugin => ({
   transformIndexHtml: { order: 'pre', handler: (html) => fillSiteMeta(html, loadEnv(mode, process.cwd(), 'VITE_')) },
 });
 
+// The single file carries every picture inside it: keep only the small ones.
+const smallPictures: Plugin = {
+  name: 'small-pictures',
+  enforce: 'pre',
+  transform: (code, id) => (id.endsWith('/services/renders.ts') ? code.replace('/renders/*.webp', '/renders/*-480.webp').replace('/gallery/*.webp', '/gallery/*-640.webp') : null),
+};
+
 // `--mode single` produces one self-contained index.html (used for the hosted preview).
 export default defineConfig(({ mode }) => ({
   // GitHub Pages serves from /<repo>/ — the workflow sets VITE_BASE.
   base: process.env.VITE_BASE || '/',
-  plugins: [siteMeta(mode), react(), tailwindcss(), ...(mode === 'single' ? [viteSingleFile()] : [])],
+  plugins: [siteMeta(mode), react(), tailwindcss(), ...(mode === 'single' ? [smallPictures, viteSingleFile()] : [])],
   build: {
+    manifest: mode !== 'single', // read then removed by scripts/prerender.mjs
     outDir: mode === 'single' ? 'dist-single' : 'dist',
     chunkSizeWarningLimit: 1600,
     rolldownOptions:

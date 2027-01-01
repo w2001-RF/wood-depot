@@ -6,7 +6,9 @@ import { useDepotStore } from '../../../stores/depotStore';
 import type { Lang, Product } from '../../../types';
 import { formatCm, formatLen } from '../../../utils/format';
 import { bagSize } from '../../../utils/stackLayout';
-import { getMaterialsSync } from '../materials/materials';
+import { type DepotMaterials, getProductMaterials } from '../materials/materials';
+import { rng } from '../materials/textures';
+import { Instances, charcoalLumps } from '../products/ProductStack';
 import { bagGeometry, boardGeometry, lumpGeometry, pieceMaterials, pileGeometry, poleGeometry } from '../products/pieceGeometry';
 
 export type ViewerMode = 'overview' | 'section';
@@ -23,32 +25,21 @@ function pieceDims(p: Product) {
 }
 
 function Piece({ product }: { product: Product }) {
-  const mats = useMemo(() => getMaterialsSync(useDepotStore.getState().quality), []);
+  const mats = useMemo(() => getProductMaterials(product, useDepotStore.getState().quality), [product]);
   const { L, w, t } = pieceDims(product);
-  if (product.shape === 'board') return <mesh geometry={boardGeometry(L, w, t)} material={pieceMaterials(product, mats, 0)} castShadow receiveShadow />;
-  if (product.shape === 'round') return <mesh geometry={poleGeometry(L, w, 24)} material={pieceMaterials(product, mats, 0)} castShadow receiveShadow />;
+  if (product.shape === 'board') return <mesh geometry={boardGeometry(L, w, t)} material={pieceMaterials(product, mats)} castShadow receiveShadow />;
+  if (product.shape === 'round') return <mesh geometry={poleGeometry(L, w, 24)} material={pieceMaterials(product, mats)} castShadow receiveShadow />;
   if (product.shape === 'bag')
     return <mesh geometry={bagGeometry(L, t, w)} material={(product.dimensions.weightKg ?? 0) <= 6 ? mats.sack5 : mats.sack15} rotation-y={Math.PI / 2} castShadow />;
-  return <BulkSample />;
+  return <BulkSample mats={mats} />;
 }
 
-function BulkSample() {
-  const mats = useMemo(() => getMaterialsSync(useDepotStore.getState().quality), []);
-  const lumps = useMemo(() => {
-    const out: { p: [number, number, number]; s: number; r: [number, number, number] }[] = [];
-    for (let i = 0; i < 40; i++) {
-      const a = i * 2.39996;
-      const rad = 0.08 + Math.sqrt(i) * 0.06;
-      out.push({ p: [Math.cos(a) * rad, 0.04 + Math.random() * 0.05, Math.sin(a) * rad], s: 0.03 + Math.random() * 0.04, r: [Math.random() * 3, Math.random() * 3, Math.random() * 3] });
-    }
-    return out;
-  }, []);
+function BulkSample({ mats }: { mats: DepotMaterials }) {
+  const lumps = useMemo(() => charcoalLumps(0.32, 0.24, 190, rng(7), 0.85), []);
   return (
     <group position={[0, -0.1, 0]}>
       <mesh geometry={pileGeometry(0.32, 0.24)} material={mats.charcoal} castShadow />
-      {lumps.map((l, i) => (
-        <mesh key={i} geometry={lumpGeometry()} material={mats.charcoal} position={l.p} scale={l.s} rotation={l.r} castShadow />
-      ))}
+      <Instances geometry={lumpGeometry()} material={mats.charcoal} items={lumps} shadows />
     </group>
   );
 }

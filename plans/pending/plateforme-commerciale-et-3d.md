@@ -262,7 +262,7 @@ En parallèle possible : 1.1 avec 2.1 ; 2.2 avec 2.5 ; 5.1 à tout moment. Une b
 | 4 Administration | Code fait et testé en local, base simulée. Reste : créer le compte du propriétaire, essai réel sur son téléphone |
 | 5 Parcours d'achat | Fait et vérifié dans le navigateur, base simulée, sans ouvrir la 3D |
 | 6 Visibilité | Code fait et vérifié en local. Reste : mise en ligne, adresse définitive (`VITE_SITE_URL`), migration des compteurs, inscription dans Google Search Console |
-| 7 3D avancée | À faire |
+| 7 3D avancée | 7.2 à 7.6 faits et vérifiés sur PC, avec les ajouts demandés : matériaux PBR, grue animée, effets, vignettes et galerie rendues en 3D. Reste : 7.1, mesure sur un vrai téléphone |
 | 8 Mise en production | À faire |
 
 ## Écarts par rapport au plan
@@ -282,4 +282,6 @@ En parallèle possible : 1.1 avec 2.1 ; 2.2 avec 2.5 ; 5.1 à tout moment. Une b
 | Offre pour Google (6.3) | Seulement pour un prix fixe publié ; produits de démo exclus | Google exige un prix ; jamais de prix inventé |
 | Mesure (6.4) | Totaux par jour dans `daily_counts`, sans écran | Tableau de bord reporté (Q6) |
 | Pages en arabe | Affichées, mais pas indexées séparément | Demande des adresses `/ar/…`, non prévues au plan |
+| Images du catalogue et de la galerie | Rendues à l'avance depuis les modèles 3D (`npm run renders`), 58 fichiers WebP versionnés | Les visiteurs voient les vrais modèles sans charger le moteur 3D ; une vraie photo reste prioritaire |
+| Coût du réalisme (7.3) | Entrée du dépôt : 332 draw calls en qualité haute (361 avant), mais 378 000 triangles (277 000 avant) | Détail demandé ; la qualité basse reste au coût d'avant |
 | Chargement | React séparé du moteur 3D | Le moteur 3D était téléchargé sur toutes les pages |

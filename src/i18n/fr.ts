@@ -324,7 +324,8 @@ export const fr = {
   'gallery.greenhouse': 'Serres',
   'gallery.delivery': 'Livraison',
   'gallery.all': 'Tout',
-  'gallery.demo': 'Illustration de démonstration — à remplacer par vos photos',
+  'gallery.demo': 'Image 3D',
+  'gallery.demoNote': 'Les vues marquées « Image 3D » sont des images de démonstration, à remplacer par vos photos.',
 
   'contact.title': 'Nous trouver',
   'contact.address': 'Adresse',

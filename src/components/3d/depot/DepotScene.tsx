@@ -10,13 +10,16 @@ import { GuidePath } from '../interactions/GuidePath';
 import { PlayerController } from '../interactions/PlayerController';
 import type { DepotMaterials } from '../materials/materials';
 import { DepotZone } from './DepotZone';
-import { Dust, Ground, Lighting, Trees } from './Environment';
+import { Dust, Ground, Lighting } from './Environment';
 import { Desk, Forklift, PalletPiles, Truck } from './Props';
 import { CantileverRacks, Greenhouse, Trellis } from './Structures';
+import { PostEffects } from './PostEffects';
+import { Trees } from './Trees';
 import { Warehouse } from './Warehouse';
+import { ErodedYards, Flag, Grass, SceneClock } from './Yard';
 
 /**
- * Nothing that casts a shadow ever moves, so the shadow map is drawn once and
+ * Nothing that casts a shadow ever moves (the crane, flag and grass cast none), so the shadow map is drawn once and
  * kept: redrawing it every frame nearly doubles the draw calls. Any prop that
  * changes the scene content must be listed in `content`, or its shadow goes stale.
  */
@@ -48,7 +51,11 @@ export function DepotScene({ world, mats, quality }: { world: DepotWorld; mats: 
   return (
     <>
       <Lighting quality={quality} />
+      <SceneClock />
       <Ground mats={mats} />
+      <ErodedYards mats={mats} />
+      <Grass quality={quality} />
+      <Flag mats={mats} quality={quality} position={[6.4, 0, 2.6]} />
       <Trees quality={quality} />
       <Warehouse mats={mats} quality={quality} businessName={settings.businessName} seasonal={settings.seasonalMode} />
       {zones.map(({ def, placements }) => (
@@ -71,7 +78,7 @@ export function DepotScene({ world, mats, quality }: { world: DepotWorld; mats: 
         p.kind === 'forklift' ? (
           <Forklift key={p.id} p={p} mats={mats} />
         ) : p.kind === 'truck' ? (
-          <Truck key={p.id} p={p} mats={mats} loadProduct={byId['madrier']} />
+          <Truck key={p.id} p={p} mats={mats} quality={quality} loadProduct={byId['madrier']} />
         ) : p.kind === 'desk' ? (
           <Desk key={p.id} p={p} mats={mats} />
         ) : null,
@@ -80,6 +87,7 @@ export function DepotScene({ world, mats, quality }: { world: DepotWorld; mats: 
       <GuidePath world={world} />
       <PlayerController world={world} />
       <CinematicIntro />
+      {quality === 'high' && <PostEffects />}
       <FrozenShadows content={[world, byId, settings, mats, quality]} />
     </>
   );
