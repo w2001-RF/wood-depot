@@ -1,15 +1,15 @@
 import { type ReactElement, useState } from 'react';
 import type { Product } from '../../types';
-import { TONES } from '../3d/materials/textures';
+import { TONES } from '../../config/woodTones';
 
 /**
  * Drawn product image used until real photos exist (product.image). Proportions
  * follow the product's real section so cards are honest about what you get.
  */
-export function ProductIllustration({ product, className = '' }: { product: Product; className?: string }) {
+export function ProductIllustration({ product, className = '', alt = '', eager = false }: { product: Product; className?: string; alt?: string; eager?: boolean }) {
   const [broken, setBroken] = useState(false);
   if (product.image && !broken)
-    return <img src={product.image} alt="" loading="lazy" onError={() => setBroken(true)} className={`h-full w-full object-cover ${className}`} />;
+    return <img src={product.image} alt={alt} loading={eager ? 'eager' : 'lazy'} onError={() => setBroken(true)} className={`h-full w-full object-cover ${className}`} />;
   const id = `g-${product.id}`;
   return (
     <svg viewBox="0 0 240 160" className={`h-full w-full ${className}`} aria-hidden="true">

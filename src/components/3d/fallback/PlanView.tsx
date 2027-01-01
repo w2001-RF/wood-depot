@@ -6,7 +6,7 @@ import { useDepotStore } from '../../../stores/depotStore';
 import { useUiStore } from '../../../stores/uiStore';
 import type { DepotWorld } from '../../../utils/depotWorld';
 import { rotatedFootprint } from '../../../utils/geometry2d';
-import { TONES } from '../materials/textures';
+import { TONES } from '../../../config/woodTones';
 import { playerRuntime } from '../runtime';
 
 const S = 14;

@@ -1,25 +1,7 @@
 import { create } from 'zustand';
 import type { Lang, Route } from '../types';
+import { hrefFor, modernAddress, placeOf, qaSearch, type Place } from '../services/routes';
 import { safeLocal } from '../utils/safeStorage';
-
-const ROUTE_TO_HASH: Record<Route, string> = {
-  home: '',
-  depot: 'depot',
-  catalog: 'catalogue',
-  solutions: 'solutions',
-  configurator: 'configurateur',
-  about: 'a-propos',
-  contact: 'contact',
-  privacy: 'confidentialite',
-  admin: 'admin',
-};
-const HASH_TO_ROUTE = Object.fromEntries(Object.entries(ROUTE_TO_HASH).map(([r, h]) => [h, r])) as Record<string, Route>;
-
-export function routeFromHash(hash: string): Route {
-  const h = hash.replace(/^#\/?/, '').split(/[/?]/)[0]; // `#/admin/produits` belongs to admin
-  return HASH_TO_ROUTE[h] ?? 'home';
-}
-export const hashFor = (r: Route) => `#/${ROUTE_TO_HASH[r]}`;
 
 export interface Toast {
   id: number;
@@ -35,6 +17,8 @@ export interface Inspection {
 
 interface UiState {
   route: Route;
+  /** product shown when route is 'product' */
+  slug: string | null;
   lang: Lang;
   cartOpen: boolean;
   quoteOpen: boolean;
@@ -45,8 +29,11 @@ interface UiState {
   pendingGuideProductId: string | null;
   /** play the cinematic entrance on next depot mount */
   pendingIntro: boolean;
-  navigate: (r: Route, opts?: { intro?: boolean; guideProductId?: string }) => void;
-  setRouteFromHash: () => void;
+  navigate: (r: Route, opts?: { intro?: boolean; guideProductId?: string; slug?: string }) => void;
+  /** Shows the page of the current address (back, forward, or an old link). */
+  follow: () => void;
+  /** The product sheet inside the depot, the product page anywhere else. */
+  openProduct: (p: { id: string; slug: string }) => void;
   setLang: (l: Lang) => void;
   setCartOpen: (v: boolean) => void;
   setQuoteOpen: (v: boolean) => void;
@@ -65,8 +52,19 @@ const initialLang = ((): Lang => {
 
 let toastSeq = 1;
 
+const here = (): Place => (typeof window === 'undefined' ? null : placeOf(window.location)) ?? { route: 'home', slug: null };
+
+let leaveGuard: (() => boolean) | null = null;
+/** Lets a form with unsaved values refuse (false) a back or forward move. */
+export const guardLeaving = (guard: (() => boolean) | null) => {
+  leaveGuard = guard;
+};
+
+/** Entrance animations stay off on the first view of a pre-rendered page: its content is already on screen. */
+const allowAnimations = () => document.documentElement.removeAttribute('data-prerendered');
+
 export const useUiStore = create<UiState>()((set, get) => ({
-  route: typeof window !== 'undefined' ? routeFromHash(window.location.hash) : 'home',
+  ...here(),
   lang: initialLang,
   cartOpen: false,
   quoteOpen: false,
@@ -82,12 +80,26 @@ export const useUiStore = create<UiState>()((set, get) => ({
       mobileMenuOpen: false,
       cartOpen: false,
     });
-    const target = hashFor(r);
-    if (window.location.hash !== target) window.location.hash = target;
-    set({ route: r });
+    const slug = r === 'product' ? (opts?.slug ?? null) : null;
+    allowAnimations();
+    const target = hrefFor(r, slug);
+    const { pathname, hash } = window.location;
+    if (target.startsWith('#')) {
+      if (hash !== target) window.location.hash = target;
+    } else if (pathname !== target || hash) window.history.pushState(null, '', target + qaSearch(window.location.search));
+    set({ route: r, slug });
     if (r !== 'depot') window.scrollTo({ top: 0 });
   },
-  setRouteFromHash: () => set({ route: routeFromHash(window.location.hash) }),
+  follow: () => {
+    if (leaveGuard && !leaveGuard()) return;
+    const modern = modernAddress(window.location);
+    if (modern) window.history.replaceState(null, '', modern + (modern.includes('#') ? '' : qaSearch(window.location.search)));
+    const place = placeOf(window.location);
+    if (!place || (place.route === get().route && place.slug === get().slug)) return;
+    allowAnimations();
+    set({ ...place, inspection: null, cartOpen: false, quoteOpen: false, mobileMenuOpen: false });
+  },
+  openProduct: (p) => (get().route === 'depot' ? set({ inspection: { productId: p.id } }) : get().navigate('product', { slug: p.slug })),
   setLang: (l) => {
     safeLocal?.setItem('wd-lang', l);
     set({ lang: l });

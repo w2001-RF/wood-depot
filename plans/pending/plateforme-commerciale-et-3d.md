@@ -260,8 +260,8 @@ En parallèle possible : 1.1 avec 2.1 ; 2.2 avec 2.5 ; 5.1 à tout moment. Une b
 | 2 Catalogue fiable | Code fait et testé en local. Reste : créer le projet Supabase, appliquer les migrations, renseigner les variables du déploiement |
 | 3 Devis enregistrés | Code fait et testé en local. Reste : déployer `submit-quote` et ses secrets, faire valider le texte de confidentialité, essai réel |
 | 4 Administration | Code fait et testé en local, base simulée. Reste : créer le compte du propriétaire, essai réel sur son téléphone |
-| 5 Parcours d'achat | À faire |
-| 6 Visibilité | À faire |
+| 5 Parcours d'achat | Fait et vérifié dans le navigateur, base simulée, sans ouvrir la 3D |
+| 6 Visibilité | Code fait et vérifié en local. Reste : mise en ligne, adresse définitive (`VITE_SITE_URL`), migration des compteurs, inscription dans Google Search Console |
 | 7 3D avancée | À faire |
 | 8 Mise en production | À faire |
 
@@ -276,4 +276,10 @@ En parallèle possible : 1.1 avec 2.1 ; 2.2 avec 2.5 ; 5.1 à tout moment. Une b
 | Fichiers de l'administration (phase 4) | Tout dans `src/admin/` | Un seul dossier, chargé séparément des pages visiteurs |
 | Catégories (4.5) | Noms et ordre modifiables, sans ajout ni suppression | Chaque catégorie correspond à une zone du dépôt 3D |
 | Mot de passe oublié (4.1) | Réinitialisation depuis Supabase, sans page dédiée | Un seul compte prévu |
-| Recherche (5.2) | Entrée ouvre déjà la fiche, mais seulement pour un produit sans emplacement 3D | Le guidage n'a pas de destination dans ce cas |
+| Fiche produit (5.4) | Page complète hors du dépôt ; le panneau reste dans le dépôt 3D. Les deux partagent `ProductParts.tsx` | Une adresse par produit, sans quitter la visite 3D |
+| Hébergement (6.1) | Fonctionne sur GitHub Pages et Cloudflare Pages | Le changement d'hébergeur peut attendre |
+| Régénération des pages (6.2) | Chaque nuit, au lieu d'à chaque modification | Aucun secret à gérer ; les visiteurs voient de toute façon les données à jour |
+| Offre pour Google (6.3) | Seulement pour un prix fixe publié ; produits de démo exclus | Google exige un prix ; jamais de prix inventé |
+| Mesure (6.4) | Totaux par jour dans `daily_counts`, sans écran | Tableau de bord reporté (Q6) |
+| Pages en arabe | Affichées, mais pas indexées séparément | Demande des adresses `/ar/…`, non prévues au plan |
+| Chargement | React séparé du moteur 3D | Le moteur 3D était téléchargé sur toutes les pages |

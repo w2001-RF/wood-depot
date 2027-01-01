@@ -5,23 +5,20 @@ import { ProductCard } from '../components/catalog/ProductCard';
 import { SearchBox } from '../components/navigation/SearchBox';
 import { useCategoryName } from '../hooks/useCategoryName';
 import { useT } from '../i18n';
+import { choicesOf, filterProducts, hasPublishedPrice, sortProducts, type SortKey } from '../services/catalogView';
 import { selectHasDemoProducts, useCatalogStore } from '../stores/catalogStore';
-import type { Availability, CategoryId, Product, UsageId } from '../types';
+import { useCatalogViewStore } from '../stores/catalogViewStore';
+import { formatCm } from '../utils/format';
 
-type LenBucket = 'short' | 'mid' | 'long' | 'none';
-const lenOf = (p: Product): LenBucket => {
-  const L = p.dimensions.lengthM;
-  if (!L) return 'none';
-  return L < 3 ? 'short' : L <= 4.5 ? 'mid' : 'long';
-};
-
-function Chips<T extends string>({ label, values, selected, onToggle, render }: { label: string; values: T[]; selected: Set<T>; onToggle: (v: T) => void; render: (v: T) => string }) {
+function Chips<T extends string | number>({ label, values, selected, onToggle, render }: { label: string; values: T[]; selected: T[]; onToggle: (v: T) => void; render: (v: T) => string }) {
+  // a single choice filters nothing
+  if (values.length < 2) return null;
   return (
     <fieldset>
       <legend className="mb-2 text-[11px] font-bold uppercase tracking-[0.18em] text-[#6b4428]">{label}</legend>
       <div className="flex flex-wrap gap-1.5">
         {values.map((v) => (
-          <button key={v} type="button" aria-pressed={selected.has(v)} onClick={() => onToggle(v)} className={`h-9 border px-3 text-xs font-semibold ${selected.has(v) ? 'border-[#1c130d] bg-[#1c130d] text-[#f6f1e7]' : 'border-[#3a2618]/20 bg-white hover:bg-[#ecdfc8]'}`}>
+          <button key={v} type="button" aria-pressed={selected.includes(v)} onClick={() => onToggle(v)} className={`h-9 border px-3 text-xs font-semibold ${selected.includes(v) ? 'border-[#1c130d] bg-[#1c130d] text-[#f6f1e7]' : 'border-[#3a2618]/20 bg-white hover:bg-[#ecdfc8]'}`}>
             {render(v)}
           </button>
         ))}
@@ -30,49 +27,28 @@ function Chips<T extends string>({ label, values, selected, onToggle, render }: 
   );
 }
 
-const toggle = <T,>(set: Set<T>, v: T) => {
-  const n = new Set(set);
-  if (n.has(v)) n.delete(v);
-  else n.add(v);
-  return n;
-};
-
 /** Fast, non-3D access to the exact same products as the depot. */
 export function CatalogPage() {
-  const { t } = useT();
+  const { t, lang } = useT();
   const products = useCatalogStore((s) => s.products);
   const categories = useCatalogStore((s) => s.categories);
   const status = useCatalogStore((s) => s.status);
   const hasDemoProducts = useCatalogStore(selectHasDemoProducts);
   const categoryName = useCategoryName();
-  const [cats, setCats] = useState<Set<CategoryId>>(new Set());
-  const [uses, setUses] = useState<Set<UsageId>>(new Set());
-  const [lens, setLens] = useState<Set<LenBucket>>(new Set());
-  const [avail, setAvail] = useState<Set<Availability>>(new Set());
+  const { filters, sort, toggle, setSort, reset } = useCatalogViewStore();
   const [showFilters, setShowFilters] = useState(false);
 
-  const allUses = useMemo(() => [...new Set(products.flatMap((p) => p.usage))], [products]);
-  const allAvail = useMemo(() => [...new Set(products.map((p) => p.availability))], [products]);
-  const filtered = products.filter(
-    (p) =>
-      (!cats.size || cats.has(p.category)) &&
-      (!uses.size || p.usage.some((u) => uses.has(u))) &&
-      (!lens.size || lens.has(lenOf(p))) &&
-      (!avail.size || avail.has(p.availability)),
-  );
-  const active = cats.size + uses.size + lens.size + avail.size;
-  const reset = () => {
-    setCats(new Set());
-    setUses(new Set());
-    setLens(new Set());
-    setAvail(new Set());
-  };
+  const choices = useMemo(() => choicesOf(products), [products]);
+  const shown = useMemo(() => sortProducts(filterProducts(products, filters), sort, lang), [products, filters, sort, lang]);
+  const active = Object.values(filters).reduce((n, list) => n + list.length, 0);
+  // sorting by price means nothing while prices are not published
+  const sorts: SortKey[] = products.filter(hasPublishedPrice).length > 1 ? ['featured', 'name', 'availability', 'price'] : ['featured', 'name', 'availability'];
 
   return (
     <div className="mx-auto max-w-7xl px-4 pb-20 pt-28 sm:px-6">
       <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
         <div>
-          <h1 className="font-display text-6xl font-black uppercase leading-none tracking-wide">{t('catalog.title')}</h1>
+          <h1 className="font-display text-5xl sm:text-6xl font-black uppercase leading-none tracking-wide">{t('catalog.title')}</h1>
           <p className="mt-2 text-[#6b4428]">{t('catalog.subtitle')}</p>
         </div>
         <div className="w-full md:w-80">
@@ -90,10 +66,13 @@ export function CatalogPage() {
             </span>
           </button>
           <div className={`${showFilters ? 'mt-4 block' : 'hidden'} space-y-6 lg:sticky lg:top-24 lg:mt-0 lg:block`}>
-            <Chips label={t('catalog.category')} values={categories.map((c) => c.id)} selected={cats} onToggle={(v) => setCats((s) => toggle(s, v))} render={categoryName} />
-            <Chips label={t('catalog.usage')} values={allUses} selected={uses} onToggle={(v) => setUses((s) => toggle(s, v))} render={(v) => t(`usage.${v}` as 'usage.formwork')} />
-            <Chips label={t('catalog.length')} values={['short', 'mid', 'long', 'none'] as LenBucket[]} selected={lens} onToggle={(v) => setLens((s) => toggle(s, v))} render={(v) => t(`catalog.len.${v}` as 'catalog.len.short')} />
-            <Chips label={t('catalog.availability')} values={allAvail} selected={avail} onToggle={(v) => setAvail((s) => toggle(s, v))} render={(v) => t(`avail.${v}` as 'avail.in_stock')} />
+            <Chips label={t('catalog.category')} values={categories.map((c) => c.id)} selected={filters.cats} onToggle={(v) => toggle('cats', v)} render={categoryName} />
+            <Chips label={t('catalog.usage')} values={choices.uses} selected={filters.uses} onToggle={(v) => toggle('uses', v)} render={(v) => t(`usage.${v}`)} />
+            <Chips label={t('catalog.tone')} values={choices.tones} selected={filters.tones} onToggle={(v) => toggle('tones', v)} render={(v) => t(`tone.${v as 'pine'}`)} />
+            <Chips label={t('product.thickness')} values={choices.thick} selected={filters.thick} onToggle={(v) => toggle('thick', v)} render={(v) => formatCm(v, lang)} />
+            <Chips label={t('product.diameter')} values={choices.diam} selected={filters.diam} onToggle={(v) => toggle('diam', v)} render={(v) => `Ø ${formatCm(v, lang)}`} />
+            <Chips label={t('catalog.length')} values={['short', 'mid', 'long', 'none']} selected={filters.lens} onToggle={(v) => toggle('lens', v)} render={(v) => t(`catalog.len.${v}`)} />
+            <Chips label={t('catalog.availability')} values={choices.avail} selected={filters.avail} onToggle={(v) => toggle('avail', v)} render={(v) => t(`avail.${v}`)} />
             {active > 0 && (
               <button type="button" onClick={reset} className="text-xs font-bold uppercase tracking-wider underline underline-offset-4">
                 {t('catalog.reset')}
@@ -101,12 +80,32 @@ export function CatalogPage() {
             )}
           </div>
         </aside>
-        <section aria-live="polite">
+        <section>
           {status === 'ready' ? (
             <>
-              <p className="mb-3 text-sm text-[#6b4428]">{t('catalog.count', { n: filtered.length })}</p>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm text-[#6b4428]">
+                <p aria-live="polite">{t(shown.length > 1 ? 'catalog.count' : 'catalog.countOne', { n: shown.length })}</p>
+                <label className="flex items-center gap-2">
+                  {t('catalog.sort')}
+                  <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className="h-10 border border-[#3a2618]/20 bg-white px-2 font-semibold text-[#1c130d]">
+                    {sorts.map((k) => (
+                      <option key={k} value={k}>
+                        {t(`catalog.sort.${k}`)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              {shown.length === 0 && (
+                <div className="border border-[#3a2618]/12 bg-[#fbf8f2] p-6">
+                  <p className="font-semibold">{t('catalog.noMatch')}</p>
+                  <button type="button" onClick={reset} className="mt-3 text-sm font-bold underline underline-offset-4">
+                    {t('catalog.reset')}
+                  </button>
+                </div>
+              )}
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                {filtered.map((p) => (
+                {shown.map((p) => (
                   <ProductCard key={p.id} product={p} />
                 ))}
               </div>

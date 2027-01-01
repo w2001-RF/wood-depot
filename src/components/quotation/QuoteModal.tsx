@@ -2,8 +2,10 @@ import { ArrowLeft, Check, Copy, Info, LoaderCircle, TriangleAlert, X } from 'lu
 import { useEffect, useRef, useState } from 'react';
 import { useQuotation, type QuoteErrors } from '../../hooks/useQuotation';
 import { useT, type TKey } from '../../i18n';
+import { hrefFor } from '../../services/routes';
+import { track } from '../../services/track';
 import { unitLabel } from '../../services/whatsapp';
-import { hashFor, useUiStore } from '../../stores/uiStore';
+import { useUiStore } from '../../stores/uiStore';
 import type { ContactMethod, ProjectType } from '../../types';
 import { WhatsAppIcon } from '../ui/WhatsAppIcon';
 import { HumanCheck } from './HumanCheck';
@@ -41,6 +43,7 @@ export function QuoteModal() {
   useEffect(() => {
     if (!open) return;
     q.startNew();
+    track('quote_start');
     setErrors({});
     setCopied(false);
     window.setTimeout(() => firstRef.current?.focus(), 50);
@@ -171,7 +174,7 @@ export function QuoteModal() {
                   <input id="q-consent" type="checkbox" checked={q.form.consent} onChange={(e) => set('consent', e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[#1f3a2e]" aria-invalid={!!errors.consent} aria-describedby={errors.consent ? 'q-consent-err' : undefined} />
                   <span>
                     {t('quote.consent')}{' '}
-                    <a href={hashFor('privacy')} target="_blank" rel="noopener" className="underline underline-offset-4">
+                    <a href={hrefFor('privacy')} target="_blank" rel="noopener" className="underline underline-offset-4">
                       {t('privacy.title')}
                     </a>
                   </span>

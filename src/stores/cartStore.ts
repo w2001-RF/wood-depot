@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { track } from '../services/track';
 import type { CartItem } from '../types';
 import { safeLocal } from '../utils/safeStorage';
 
@@ -23,7 +24,8 @@ export const useCartStore = create<CartState>()(
   persist(
     (set, get) => ({
       items: [],
-      add: (productId, quantity) =>
+      add: (productId, quantity) => {
+        if (clampQty(quantity) > 0) track('cart_add', productId);
         set((s) => {
           const q = clampQty(quantity);
           if (q <= 0) return s;
@@ -31,8 +33,10 @@ export const useCartStore = create<CartState>()(
           if (existing)
             return { items: s.items.map((i) => (i.productId === productId ? { ...i, quantity: clampQty(i.quantity + q) } : i)) };
           return { items: [...s.items, { productId, quantity: q }] };
-        }),
-      addMany: (lines) =>
+        });
+      },
+      addMany: (lines) => {
+        for (const l of lines) if (clampQty(l.quantity) > 0) track('cart_add', l.productId);
         set((s) => {
           const items = [...s.items];
           for (const l of lines) {
@@ -43,7 +47,8 @@ export const useCartStore = create<CartState>()(
             else items.push({ productId: l.productId, quantity: q });
           }
           return { items };
-        }),
+        });
+      },
       setQuantity: (productId, quantity) =>
         set((s) => {
           const q = clampQty(quantity);

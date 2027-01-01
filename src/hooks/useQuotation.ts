@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { appConfig } from '../config/env';
 import { createTokenBox } from '../services/humanCheck';
 import { newRequestKey, QuoteError, quoteRepository, type QuoteDraft } from '../services/quoteService';
+import { track } from '../services/track';
 import { buildQuoteMessage, buildWhatsAppUrl, isValidMoroccanPhone, toQuoteItem } from '../services/whatsapp';
 import { useCartStore } from '../stores/cartStore';
 import { useCatalogStore } from '../stores/catalogStore';
@@ -108,6 +109,7 @@ export function useQuotation() {
     setSending(true);
     try {
       const id = await send(draft);
+      track('quote_sent');
       setStorage(quoteRepository.kind === 'supabase' ? 'saved' : 'local');
       setSubmitted({ ...draft, id });
     } catch (e) {

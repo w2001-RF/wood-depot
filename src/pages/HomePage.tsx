@@ -7,6 +7,7 @@ import { isWebGLAvailable } from '../utils/webgl';
 import { CatalogNotice } from '../components/catalog/CatalogNotice';
 import { useCategoryName } from '../hooks/useCategoryName';
 import { ProductCard } from '../components/catalog/ProductCard';
+import { Link } from '../components/navigation/Link';
 import { Gallery } from '../components/ui/Gallery';
 
 const LandingScene = lazy(() => import('../components/3d/landing/LandingScene'));
@@ -27,7 +28,7 @@ function HeroFallback() {
 
 export function HomePage() {
   const { t } = useT();
-  const navigate = useUiStore((s) => s.navigate);
+  const setQuoteOpen = useUiStore((s) => s.setQuoteOpen);
   const products = useCatalogStore((s) => s.products);
   const status = useCatalogStore((s) => s.status);
   const categoryName = useCategoryName();
@@ -69,17 +70,16 @@ export function HomePage() {
           <h1 className="wd-rise mt-3 max-w-3xl font-display text-[clamp(3.2rem,10vw,8.5rem)] font-black uppercase leading-[0.86] tracking-wide [animation-delay:80ms]">{t('hero.title')}</h1>
           <p className="wd-rise mt-5 max-w-xl text-base text-[#ecdfc8] sm:text-lg [animation-delay:160ms]">{t('hero.subtitle')}</p>
           <div className="wd-rise mt-8 flex flex-col gap-3 sm:flex-row [animation-delay:240ms]">
-            <button
-              type="button"
-              onClick={() => navigate('depot', { intro: true })}
-              className="group flex h-14 items-center justify-center gap-3 bg-[#f6f1e7] px-7 text-sm font-black uppercase tracking-[0.16em] text-[#1c130d] shadow-[0_10px_40px_rgba(0,0,0,0.35)] hover:bg-white"
-            >
-              <Compass size={19} />
-              {t('cta.explore')}
+            <Link to="catalog" className="group flex h-14 items-center justify-center gap-3 bg-[#f6f1e7] px-7 text-sm font-black uppercase tracking-[0.16em] text-[#1c130d] shadow-[0_10px_40px_rgba(0,0,0,0.35)] hover:bg-white">
+              <LayoutGrid size={19} />
+              {t('cta.catalog')}
               <ArrowRight size={18} className="transition group-hover:translate-x-1 rtl:rotate-180 rtl:group-hover:-translate-x-1" />
-            </button>
-            <button type="button" onClick={() => navigate('catalog')} className="flex h-14 items-center justify-center gap-2 border border-[#f6f1e7]/45 px-7 text-sm font-bold uppercase tracking-[0.16em] backdrop-blur-sm hover:bg-white/10">
-              <LayoutGrid size={17} /> {t('cta.catalog')}
+            </Link>
+            <Link to="depot" intro className="flex h-12 items-center justify-center gap-2 border border-[#f6f1e7]/45 px-6 text-sm font-bold uppercase tracking-[0.12em] backdrop-blur-sm hover:bg-white/10 sm:h-14">
+              <Compass size={17} /> {t('cta.explore')}
+            </Link>
+            <button type="button" onClick={() => setQuoteOpen(true)} className="flex h-12 items-center justify-center gap-2 border border-[#f6f1e7]/45 px-6 text-sm font-bold uppercase tracking-[0.12em] backdrop-blur-sm hover:bg-white/10 sm:h-14">
+              <Send size={16} className="rtl:-scale-x-100" /> {t('cta.quote')}
             </button>
           </div>
           <p className="wd-rise mt-5 text-xs text-[#d9c3a0] [animation-delay:320ms]">{t('hero.hint')}</p>
@@ -91,7 +91,7 @@ export function HomePage() {
         <h2 className="mt-2 font-display text-5xl font-black uppercase leading-none tracking-wide sm:text-6xl">{t('home.markets.title')}</h2>
         <div className="mt-10 grid gap-px border border-[#3a2618]/15 bg-[#3a2618]/15 sm:grid-cols-2 lg:grid-cols-4">
           {markets.map((m) => (
-            <button key={m.id} type="button" onClick={() => navigate('solutions')} className="group flex flex-col bg-[#f6f1e7] p-6 text-start transition hover:bg-[#efe6d4]">
+            <Link key={m.id} to="solutions" className="group flex flex-col bg-[#f6f1e7] p-6 text-start transition hover:bg-[#efe6d4]">
               <div className="flex items-center justify-between">
                 <m.icon size={26} className="text-[#6b4428]" />
                 <span className="font-display text-4xl font-black text-[#3a2618]/15">{m.code}</span>
@@ -101,7 +101,7 @@ export function HomePage() {
               <span className="mt-auto flex items-center gap-1 pt-6 text-xs font-bold uppercase tracking-wider opacity-0 transition group-hover:opacity-100">
                 {t('nav.solutions')} <ArrowRight size={14} className="rtl:rotate-180" />
               </span>
-            </button>
+            </Link>
           ))}
         </div>
       </section>
@@ -133,9 +133,9 @@ export function HomePage() {
         <section className="mx-auto max-w-7xl px-4 py-20 sm:px-6">
           <div className="flex items-end justify-between gap-4">
             <h2 className="font-display text-5xl font-black uppercase tracking-wide">{t('home.featured')}</h2>
-            <button type="button" onClick={() => navigate('catalog')} className="hidden items-center gap-1 text-sm font-bold uppercase tracking-wider sm:flex">
+            <Link to="catalog" className="hidden items-center gap-1 text-sm font-bold uppercase tracking-wider sm:flex">
               {t('cta.catalog')} <ArrowRight size={15} className="rtl:rotate-180" />
-            </button>
+            </Link>
           </div>
           <div className="mt-8">
             <CatalogNotice />
@@ -162,12 +162,12 @@ export function HomePage() {
             <p className="mt-1 text-[#6b4428]">{t('home.cta.text')}</p>
           </div>
           <div className="flex flex-wrap gap-3">
-            <button type="button" onClick={() => navigate('configurator')} className="flex h-12 items-center gap-2 bg-[#1c130d] px-6 text-sm font-bold uppercase tracking-wider text-[#f6f1e7] hover:bg-[#3a2618]">
+            <Link to="configurator" className="flex h-12 items-center gap-2 bg-[#1c130d] px-6 text-sm font-bold uppercase tracking-wider text-[#f6f1e7] hover:bg-[#3a2618]">
               <Ruler size={16} /> {t('nav.configurator')}
-            </button>
-            <button type="button" onClick={() => navigate('contact')} className="flex h-12 items-center gap-2 border border-[#3a2618]/30 px-6 text-sm font-bold uppercase tracking-wider hover:bg-[#ecdfc8]">
+            </Link>
+            <Link to="contact" className="flex h-12 items-center gap-2 border border-[#3a2618]/30 px-6 text-sm font-bold uppercase tracking-wider hover:bg-[#ecdfc8]">
               <MapPin size={16} /> {t('nav.contact')}
-            </button>
+            </Link>
           </div>
         </div>
       </section>

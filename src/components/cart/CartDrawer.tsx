@@ -7,7 +7,7 @@ import { useUiStore } from '../../stores/uiStore';
 import { formatDims } from '../../utils/format';
 import { unitLabel } from '../../services/whatsapp';
 import { Price } from '../catalog/Price';
-import { QtyStepper } from '../catalog/ProductInspector';
+import { QtyStepper } from '../catalog/ProductParts';
 import { ProductIllustration } from '../catalog/ProductIllustration';
 import { WhatsAppIcon } from '../ui/WhatsAppIcon';
 
@@ -97,7 +97,8 @@ export function CartDrawer() {
               type="button"
               onClick={() => {
                 setOpen(false);
-                if (route !== 'depot') navigate('depot');
+                // continue where they were; an empty cart has nowhere better to go than the catalogue
+                if (!items.length && route !== 'depot') navigate('catalog');
               }}
               className="flex h-12 items-center justify-center gap-2 border border-[#3a2618]/25 text-sm font-bold uppercase tracking-wider hover:bg-[#ecdfc8]"
             >

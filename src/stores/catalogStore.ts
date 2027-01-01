@@ -8,20 +8,35 @@ import type { BusinessSettings, Category, Product } from '../types';
 /** `empty` = the database answered but holds no active product; `error` = it could not be read. */
 export type CatalogStatus = 'loading' | 'ready' | 'empty' | 'error';
 
+/** What the pre-rendered page was built from (see src/prerender.tsx). */
+export type CatalogSnapshot = Pick<CatalogState, 'products' | 'categories' | 'settings'>;
+
 interface CatalogState {
   products: Product[];
   byId: Record<string, Product>;
   categories: Category[];
   settings: BusinessSettings;
   status: CatalogStatus;
+  /** `done` once the list is the live one, not the snapshot stored in the page */
+  refresh: 'pending' | 'done' | 'failed';
   source: 'mock' | 'supabase';
   load: () => Promise<void>;
 }
 
-const index = (list: Product[]) => Object.fromEntries(list.map((p) => [p.id, p]));
+export const indexProducts = (list: Product[]) => Object.fromEntries(list.map((p) => [p.id, p]));
 
 const repo = getCatalogRepository();
-const initial = repo.kind === 'mock' ? mockProducts : [];
+
+function readSnapshot(): CatalogSnapshot | null {
+  try {
+    return JSON.parse(document.getElementById('wd-data')!.textContent!) as CatalogSnapshot;
+  } catch {
+    return null;
+  }
+}
+
+const snapshot = repo.kind === 'mock' ? null : readSnapshot();
+const initial = repo.kind === 'mock' ? mockProducts : (snapshot?.products ?? []);
 let pending: Promise<void> | null = null;
 
 /**
@@ -31,15 +46,16 @@ let pending: Promise<void> | null = null;
  */
 export const useCatalogStore = create<CatalogState>()((set, get) => ({
   products: initial,
-  byId: index(initial),
-  categories: defaultCategories,
-  settings: mockSettings,
-  status: repo.kind === 'mock' ? 'ready' : 'loading',
+  byId: indexProducts(initial),
+  categories: snapshot?.categories ?? defaultCategories,
+  settings: snapshot?.settings ?? mockSettings,
+  status: initial.length ? 'ready' : 'loading',
+  refresh: repo.kind === 'mock' ? 'done' : 'pending',
   source: repo.kind,
   load: () => {
     if (repo.kind === 'mock') return Promise.resolve();
     pending ??= (async () => {
-      if (!get().products.length) set({ status: 'loading' });
+      set(get().products.length ? { refresh: 'pending' } : { refresh: 'pending', status: 'loading' });
       // names and contact details have usable defaults: only the products are essential
       const optional = <T,>(p: Promise<T>) =>
         p.catch((e) => {
@@ -50,15 +66,16 @@ export const useCatalogStore = create<CatalogState>()((set, get) => ({
         const [products, categories, settings] = await Promise.all([repo.getProducts(), optional(repo.getCategories()), optional(repo.getSettings())]);
         set({
           products,
-          byId: index(products),
+          byId: indexProducts(products),
           categories: categories?.length ? categories : get().categories,
           settings: settings ?? get().settings,
           status: products.length ? 'ready' : 'empty',
+          refresh: 'done',
         });
       } catch (e) {
         console.warn('[catalog] products could not be read', e);
         // a failed refresh keeps the real products already on screen
-        if (!get().products.length) set({ status: 'error' });
+        set(get().products.length ? { refresh: 'failed' } : { refresh: 'failed', status: 'error' });
       }
     })().finally(() => {
       pending = null;

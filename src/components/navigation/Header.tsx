@@ -4,9 +4,10 @@ import { useT } from '../../i18n';
 import { buildWhatsAppUrl } from '../../services/whatsapp';
 import { selectTotalItems, useCartStore } from '../../stores/cartStore';
 import { useCatalogStore } from '../../stores/catalogStore';
-import { hashFor, useUiStore } from '../../stores/uiStore';
+import { useUiStore } from '../../stores/uiStore';
 import type { Route } from '../../types';
 import { WhatsAppIcon } from '../ui/WhatsAppIcon';
+import { Link } from './Link';
 import { SearchBox } from './SearchBox';
 
 const LINKS: { r: Route; k: 'nav.home' | 'nav.depot' | 'nav.catalog' | 'nav.solutions' | 'nav.configurator' | 'nav.contact' }[] = [
@@ -58,7 +59,7 @@ export function useWhatsAppHref() {
 export function Header({ overHero }: { overHero: boolean }) {
   const { t } = useT();
   const route = useUiStore((s) => s.route);
-  const navigate = useUiStore((s) => s.navigate);
+  const current = route === 'product' ? 'catalog' : route;
   const setCartOpen = useUiStore((s) => s.setCartOpen);
   const menu = useUiStore((s) => s.mobileMenuOpen);
   const setMenu = useUiStore((s) => s.setMobileMenuOpen);
@@ -67,18 +68,15 @@ export function Header({ overHero }: { overHero: boolean }) {
   const light = overHero && !menu;
 
   const link = (r: Route, k: (typeof LINKS)[number]['k']) => (
-    <a
+    <Link
       key={r}
-      href={hashFor(r)}
-      onClick={(e) => {
-        e.preventDefault();
-        navigate(r, r === 'depot' ? { intro: true } : undefined);
-      }}
-      aria-current={route === r ? 'page' : undefined}
-      className={`relative py-1 text-[13px] font-semibold uppercase tracking-[0.08em] transition-opacity ${route === r ? 'opacity-100 after:absolute after:inset-x-0 after:-bottom-0.5 after:h-0.5 after:bg-current' : 'opacity-75 hover:opacity-100'}`}
+      to={r}
+      intro={r === 'depot'}
+      aria-current={current === r ? 'page' : undefined}
+      className={`relative py-1 text-[13px] font-semibold uppercase tracking-[0.08em] transition-opacity ${current === r ? 'opacity-100 after:absolute after:inset-x-0 after:-bottom-0.5 after:h-0.5 after:bg-current' : 'opacity-75 hover:opacity-100'}`}
     >
       {t(k)}
-    </a>
+    </Link>
   );
 
   return (
@@ -87,16 +85,9 @@ export function Header({ overHero }: { overHero: boolean }) {
         <button type="button" className="grid h-10 w-10 place-items-center lg:hidden" onClick={() => setMenu(!menu)} aria-label={menu ? t('nav.close') : t('nav.menu')} aria-expanded={menu}>
           {menu ? <X size={22} /> : <Menu size={22} />}
         </button>
-        <a
-          href="#/"
-          onClick={(e) => {
-            e.preventDefault();
-            navigate('home');
-          }}
-          className="me-auto lg:me-0"
-        >
+        <Link to="home" className="me-auto lg:me-0">
           <Logo light={light} />
-        </a>
+        </Link>
         <nav className="ms-6 hidden items-center gap-6 lg:flex" aria-label="Navigation">
           {LINKS.map((l) => link(l.r, l.k))}
         </nav>
@@ -120,17 +111,9 @@ export function Header({ overHero }: { overHero: boolean }) {
           <SearchBox onDone={() => setMenu(false)} />
           <nav className="mt-3 flex flex-col divide-y divide-[#3a2618]/10" aria-label="Navigation">
             {[...LINKS, { r: 'about' as Route, k: 'nav.about' as const }].map((l) => (
-              <a
-                key={l.r}
-                href={hashFor(l.r)}
-                onClick={(e) => {
-                  e.preventDefault();
-                  navigate(l.r, l.r === 'depot' ? { intro: true } : undefined);
-                }}
-                className="py-3 font-display text-2xl font-extrabold uppercase"
-              >
+              <Link key={l.r} to={l.r} intro={l.r === 'depot'} className="py-3 font-display text-2xl font-extrabold uppercase">
                 {t(l.k as 'nav.about')}
-              </a>
+              </Link>
             ))}
           </nav>
           <div className="mt-4">

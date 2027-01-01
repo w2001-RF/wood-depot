@@ -197,3 +197,17 @@ describe('submit_quote', () => {
     await submit(quote({ requestKey: key(201) }), 'other');
   });
 });
+
+describe('daily counters', () => {
+  const total = "select event, product_id, total from daily_counts order by event, product_id";
+  it('count known events on active products, nothing else', async () => {
+    const calls = ["('product_view', 'madrier')", "('product_view', 'madrier')", "('product_view', 'retire')", "('product_view', 'inconnu')", "('product_view')", "('hack', 'madrier')", '(null)', "('quote_sent', 'n''importe quoi')"];
+    for (const c of calls) await db.exec(`set role anon; select public.track_event${c}; reset role`);
+    expect((await as('admin', total)).rows).toEqual([{ event: 'product_view', product_id: 'madrier', total: 2 }, { event: 'quote_sent', product_id: '', total: 1 }]);
+  });
+  it('are only read by an administrator and never written directly', async () => {
+    await expect(as('anon', total)).rejects.toThrow(/permission denied/);
+    expect((await as('user', total)).rows).toEqual([]);
+    for (const role of ['anon', 'user', 'admin'] as const) await expect(as(role, "insert into daily_counts values (current_date, 'quote_sent', '', 9)")).rejects.toThrow(/permission denied/);
+  });
+});
