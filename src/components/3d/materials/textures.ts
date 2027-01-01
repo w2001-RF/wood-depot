@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { TONES } from '../../../config/woodTones';
+import { useCatalogStore } from '../../../stores/catalogStore';
 import type { WoodTone } from '../../../types';
 
 /**
@@ -1069,7 +1070,7 @@ export function truckDoorTexture() {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = '900 54px "Big Shoulders Display", Impact, sans-serif';
-  ctx.fillText('WOOD DEPOT', W / 2, 292);
+  ctx.fillText(useCatalogStore.getState().settings.businessName.toUpperCase(), W / 2, 292, W - 60);
   ctx.font = '700 26px "Noto Kufi Arabic", Tahoma, sans-serif';
   ctx.fillStyle = '#e9c98f';
   ctx.fillText('مستودع الخشب · سيدي يحيى الغرب', W / 2, 322);

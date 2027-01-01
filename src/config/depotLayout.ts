@@ -222,6 +222,33 @@ export const RACKS: RackDef[] = [
   { id: 'rk-r2', x: 14.55, dir: -1, z0: -10.6, z1: -15, productId: 'bois-coffrage' },
 ];
 
+export type WorkerJob = 'carry' | 'signal' | 'shovel' | 'check' | 'talk' | 'listen' | 'tend';
+export interface WorkerDef {
+  id: string;
+  job: WorkerJob;
+  x: number;
+  z: number;
+  /** 0 = facing +z */
+  yaw: number;
+}
+
+/** The two carriers walk a board back and forth between two pairs of trestles, along z. */
+export const CARRY = { x: 3.4, z0: -3.7, z1: -11.03, board: 3.2, trestle: 0.85, rest: 0.8 };
+
+const facing = (x: number, z: number, tx: number, tz: number) => ({ x, z, yaw: Math.atan2(tx - x, tz - z) });
+
+/** People at work. Those who stay in place block the way; the carriers stop for visitors instead. */
+export const WORKERS: WorkerDef[] = [
+  { id: 'wk-carry-1', job: 'carry', x: CARRY.x, z: CARRY.z0, yaw: Math.PI },
+  { id: 'wk-carry-2', job: 'carry', x: CARRY.x, z: CARRY.z0, yaw: Math.PI },
+  { id: 'wk-signal', job: 'signal', ...facing(4.9, -48, 2.2, -52.2) },
+  { id: 'wk-shovel', job: 'shovel', ...facing(-10.6, -37.35, -11.3, -39.5) },
+  { id: 'wk-check', job: 'check', ...facing(-8.5, -22.4, -6.9, -21.4) },
+  { id: 'wk-talk', job: 'talk', ...facing(-4.7, 2.3, -5.6, 3.1) },
+  { id: 'wk-listen', job: 'listen', ...facing(-5.6, 3.1, -4.7, 2.3) },
+  { id: 'wk-tend', job: 'tend', x: 11.36, z: -23.2, yaw: Math.PI / 2 },
+];
+
 /** Waypoints for guided navigation; edges are generated where the walk is collision-free. */
 export const NAV_NODES: { x: number; z: number }[] = [
   { x: 0, z: 12 }, { x: 0, z: 5 }, { x: -6, z: 6 }, { x: 6, z: 6 },

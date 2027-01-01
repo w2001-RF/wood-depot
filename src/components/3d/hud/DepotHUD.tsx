@@ -123,6 +123,7 @@ export function DepotHUD({ world }: { world: DepotWorld | null }) {
   const focusedId = useDepotStore((s) => s.focusedId);
   const notice = useDepotStore((s) => s.notice);
   const byId = useCatalogStore((s) => s.byId);
+  const businessName = useCatalogStore((s) => s.settings.businessName);
   const [searchOpen, setSearchOpen] = useState(false);
   const [hintVisible, setHintVisible] = useState(true);
   const touch = isTouchDevice();
@@ -165,7 +166,7 @@ export function DepotHUD({ world }: { world: DepotWorld | null }) {
           <ArrowLeft size={18} className="rtl:rotate-180" />
         </button>
         <div className="wd-glass flex h-10 items-center gap-2.5 ps-3 pe-3 text-[#f6f1e7]">
-          <span className="hidden font-display text-lg font-black leading-none tracking-[0.12em] sm:inline">WOOD DEPOT</span>
+          <span className="hidden font-display text-lg font-black uppercase leading-none tracking-[0.12em] sm:inline">{businessName}</span>
           {zoneDef && viewMode === '3d' && (
             <span className="flex items-center gap-1.5 text-xs text-[#d9c3a0] sm:border-s sm:border-white/20 sm:ps-2.5">
               <span className="grid h-4 w-4 place-items-center text-[9px] font-bold text-[#1c130d]" style={{ background: zoneDef.color === '#4a4440' ? '#8d8580' : zoneDef.color }}>

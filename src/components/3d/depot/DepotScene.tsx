@@ -16,10 +16,11 @@ import { CantileverRacks, Greenhouse, Trellis } from './Structures';
 import { PostEffects } from './PostEffects';
 import { Trees } from './Trees';
 import { Warehouse } from './Warehouse';
+import { Workers } from './Workers';
 import { ErodedYards, Flag, Grass, SceneClock } from './Yard';
 
 /**
- * Nothing that casts a shadow ever moves (the crane, flag and grass cast none), so the shadow map is drawn once and
+ * Nothing that casts a shadow ever moves (the crane, the workers, flag and grass cast none), so the shadow map is drawn once and
  * kept: redrawing it every frame nearly doubles the draw calls. Any prop that
  * changes the scene content must be listed in `content`, or its shadow goes stale.
  */
@@ -83,6 +84,7 @@ export function DepotScene({ world, mats, quality }: { world: DepotWorld; mats: 
           <Desk key={p.id} p={p} mats={mats} />
         ) : null,
       )}
+      <Workers mats={mats} quality={quality} boardProduct={byId['madrier']} />
       <Dust quality={quality} />
       <GuidePath world={world} />
       <PlayerController world={world} />
