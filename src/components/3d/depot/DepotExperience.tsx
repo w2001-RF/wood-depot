@@ -32,12 +32,13 @@ class SceneBoundary extends Component<{ onError: (e: unknown) => void; children:
 
 function LoadingScreen({ progress }: { progress: number }) {
   const { t } = useT();
+  const businessName = useCatalogStore((s) => s.settings.businessName);
   const pct = Math.round(progress * 100);
   return (
     <div className="absolute inset-0 z-20 grid place-items-center bg-[#1c130d] text-[#f6f1e7]" role="status" aria-live="polite">
       <div className="wd-grain absolute inset-0 opacity-40" aria-hidden />
       <div className="relative w-[min(86vw,420px)]">
-        <p className="font-display text-sm font-bold uppercase tracking-[0.3em] text-[#d9c3a0]">Wood Depot</p>
+        <p className="font-display text-sm font-bold uppercase tracking-[0.3em] text-[#d9c3a0]">{businessName}</p>
         <p className="mt-3 font-display text-4xl font-black uppercase leading-none tracking-wide sm:text-5xl">{t('depot.loading')}</p>
         <div className="mt-8 flex items-end justify-between text-xs text-[#d9c3a0]">
           <span>{progress < 0.85 ? t('depot.loadingStep.textures') : t('depot.loadingStep.scene')}</span>

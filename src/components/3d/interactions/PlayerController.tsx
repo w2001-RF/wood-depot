@@ -179,7 +179,14 @@ export function PlayerController({ world }: { world: DepotWorld }) {
     if (Math.abs(vel.current.x) < 0.001) vel.current.x = 0;
     if (Math.abs(vel.current.y) < 0.001) vel.current.y = 0;
 
-    const res = moveWithCollisions(playerRuntime.x, playerRuntime.z, vel.current.x * dt, vel.current.y * dt, PLAYER.radius, solid);
+    let res = moveWithCollisions(playerRuntime.x, playerRuntime.z, vel.current.x * dt, vel.current.y * dt, PLAYER.radius, solid);
+    for (const w of playerRuntime.walkers) {
+      const dx = res.x - w.x;
+      const dz = res.z - w.z;
+      const d = Math.hypot(dx, dz);
+      const push = PLAYER.radius + 0.3 - d;
+      if (push > 0 && d > 0.01) res = moveWithCollisions(res.x, res.z, (dx / d) * push, (dz / d) * push, PLAYER.radius, solid);
+    }
     const moved = Math.hypot(res.x - playerRuntime.x, res.z - playerRuntime.z);
     playerRuntime.x = res.x;
     playerRuntime.z = res.z;

@@ -25,6 +25,8 @@ export const playerRuntime = {
   /** one-shot command from the HUD ("interact" button) */
   interactRequested: false,
   world: null as DepotWorld | null,
+  /** people on the move, whom the visitor cannot walk through */
+  walkers: [] as { x: number; z: number }[],
   /** frame delta cap (QA can raise it on software renderers) */
   maxDt: 0.1,
   /** bumped whenever the pose is set from outside the controller */

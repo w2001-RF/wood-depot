@@ -1,4 +1,5 @@
 import {
+  CARRY,
   CRANE_PICKUP,
   GREENHOUSE,
   NAV_NODES,
@@ -11,6 +12,7 @@ import {
   SITE,
   TRELLIS,
   WAREHOUSE,
+  WORKERS,
   ZONES,
   greenhouseElements,
   trellisElements,
@@ -141,6 +143,10 @@ export function buildDepotWorld(byId: Record<string, Product>): DepotWorld {
       colliders.push(col(`${p.id}-pickup`, rotatedFootprint(p.x + k.x * c + k.z * s, p.z - k.x * s + k.z * c, k.length, k.depth, p.rotY), k.height));
     }
   }
+
+  // people who work on the spot, and the trestles of the two who carry boards
+  for (const w of WORKERS) if (w.job !== 'carry') colliders.push(col(w.id, { minX: w.x - 0.24, maxX: w.x + 0.24, minZ: w.z - 0.24, maxZ: w.z + 0.24 }, 1.8));
+  for (const z of [CARRY.z0, CARRY.z1]) colliders.push(col(`trestles${z}`, { minX: CARRY.x - 0.3, maxX: CARRY.x + 0.3, minZ: z - CARRY.trestle - 0.1, maxZ: z + CARRY.trestle + 0.1 }, CARRY.rest));
 
   // product stacks
   const placements: ResolvedPlacement[] = [];
