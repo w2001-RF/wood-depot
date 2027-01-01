@@ -4,9 +4,9 @@ import type { Product, QualityLevel } from '../../../types';
 import { BULK, PALLET, STACK, bagSize, stackSpec } from '../../../utils/stackLayout';
 import type { DepotMaterials } from '../materials/materials';
 import { rng } from '../materials/textures';
-import { bagGeometry, boardGeometry, lumpGeometry, pieceMaterials, pileGeometry, poleGeometry, unitBox } from './pieceGeometry';
+import { type PieceDetail, bagGeometry, boardGeometry, heapHeight, lumpGeometry, pieceMaterials, pileGeometry, poleGeometry, unitBox } from './pieceGeometry';
 
-interface Instance {
+export interface Instance {
   m: THREE.Matrix4;
   c: THREE.Color;
 }
@@ -20,7 +20,7 @@ function mat(x: number, y: number, z: number, ry = 0, sx = 1, sy = 1, sz = 1, rx
   return tmpO.matrix.clone();
 }
 
-function Instances({ geometry, material, items, shadows }: { geometry: THREE.BufferGeometry; material: THREE.Material | THREE.Material[]; items: Instance[]; shadows: boolean }) {
+export function Instances({ geometry, material, items, shadows }: { geometry: THREE.BufferGeometry; material: THREE.Material | THREE.Material[]; items: Instance[]; shadows: boolean }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   useLayoutEffect(() => {
     const m = ref.current;
@@ -36,6 +36,37 @@ function Instances({ geometry, material, items, shadows }: { geometry: THREE.Buf
   }, [items, geometry, material]);
   if (!items.length) return null;
   return <instancedMesh ref={ref} args={[geometry, material, items.length]} castShadow={shadows} receiveShadow />;
+}
+
+/** Lumps covering a loose heap: larger ones have rolled to the foot, some lie around it. */
+export function charcoalLumps(radius: number, height: number, count: number, r: () => number, scale = 1): Instance[] {
+  return Array.from({ length: count }, (_, i) => {
+    const a = r() * Math.PI * 2;
+    const k = i < count * 0.1 ? 0.96 + r() * 0.16 : Math.sqrt(r());
+    const s = (0.042 + r() * r() * 0.06 + (k > 0.8 ? 0.012 : 0)) * scale;
+    const grey = 0.75 + r() * 0.75;
+    return {
+      m: mat(Math.cos(a) * radius * k, heapHeight(k, height) + s * 0.35, Math.sin(a) * radius * k, r() * 6.28, s * (1 + r() * 0.9), s, s, r() * 6.28, (r() - 0.5) * 1.4),
+      c: new THREE.Color(grey, grey * 0.985, grey * 0.97),
+    };
+  });
+}
+
+/** A tight pack of boards, base at y = 0, length on X: a truck load or a crane lift. */
+export function timberPack(cols: number, rows: number, w: number, t: number, seed: number) {
+  const r = rng(seed);
+  const boards: Instance[] = [];
+  const width = cols * (w + STACK.gap);
+  for (let row = 0; row < rows; row++)
+    for (let c = 0; c < cols; c++) {
+      const k = 0.82 + r() * 0.28;
+      const turned = () => (r() < 0.5 ? Math.PI : 0);
+      boards.push({
+        m: mat((r() - 0.5) * 0.08, row * (t + STACK.gap) + t / 2, -width / 2 + (c + 0.5) * (w + STACK.gap), turned() + (r() - 0.5) * 0.005, 1 + (r() - 0.5) * 0.012, 1, 1, turned()),
+        c: new THREE.Color(k, k * (0.97 + r() * 0.04), k * (0.92 + r() * 0.06)),
+      });
+    }
+  return { boards, width, height: rows * (t + STACK.gap) };
 }
 
 /** A pallet built from real-size slats (used under bags and in pallet piles). */
@@ -65,7 +96,9 @@ export function ProductStack({ product, mats, quality, seed = 1 }: { product: Pr
   const shadows = quality !== 'low';
   const data = useMemo(() => {
     const r = rng(seed * 977 + product.id.length * 13);
-    const variants: [Instance[], Instance[]] = [[], []];
+    /** seen from outside / buried in the pile */
+    const outer: Instance[] = [];
+    const inner: Instance[] = [];
     const support: Instance[] = [];
     const pal = { slats: [] as Instance[], blocks: [] as Instance[] };
     const lumps: Instance[] = [];
@@ -97,8 +130,10 @@ export function ProductStack({ product, mats, quality, seed = 1 }: { product: Pr
           const z = -spec.depth / 2 + (c + 0.5) * (w + STACK.gap);
           const jx = (r() - 0.5) * 0.09;
           const flip = r() < 0.5 ? Math.PI : 0;
+          const over = r() < 0.5 ? Math.PI : 0;
+          const shown = row === 0 || row >= rows - 2 || c === 0 || c === cols - 1;
           // sawmill tolerance: +-0.6 % length, +-1.5 % thickness, a hint of twist
-          variants[(row + c) % 2].push({ m: mat(jx, y + t / 2, z, flip + (r() - 0.5) * 0.006, 1 + (r() - 0.5) * 0.012, 1 + (r() - 0.5) * 0.03, 1, (r() - 0.5) * 0.008), c: colorJitter() });
+          (shown ? outer : inner).push({ m: mat(jx, y + t / 2, z, flip + (r() - 0.5) * 0.006, 1 + (r() - 0.5) * 0.012, 1 + (r() - 0.5) * 0.03, 1, over + (r() - 0.5) * 0.008), c: colorJitter() });
         }
         y += t + STACK.gap;
       }
@@ -126,7 +161,8 @@ export function ProductStack({ product, mats, quality, seed = 1 }: { product: Pr
         for (let c = 0; c < n; c++) {
           const z = -spec.depth / 2 + d / 2 + row * (d / 2) + c * d;
           const yy = STACK.bearerH + d / 2 + row * d * 0.866;
-          variants[(row + c) % 2].push({ m: mat((r() - 0.5) * 0.14, yy, z, 0, 1, 1, 1, r() * 6.28), c: colorJitter() });
+          const shown = row === 0 || row === spec.rows - 1 || c === 0 || c === n - 1;
+          (shown ? outer : inner).push({ m: mat((r() - 0.5) * 0.14, yy, z, r() < 0.5 ? Math.PI : 0, 1, 1, 1, r() * 6.28), c: colorJitter() });
         }
       }
     } else if (spec.kind === 'bag') {
@@ -138,27 +174,23 @@ export function ProductStack({ product, mats, quality, seed = 1 }: { product: Pr
             if (layer === b.layers - 1 && r() < 0.3) continue;
             const x = -PALLET.x / 2 + (ix + 0.5) * (PALLET.x / b.perX);
             const z = -PALLET.z / 2 + (iz + 0.5) * (PALLET.z / b.perZ);
-            variants[0].push({ m: mat(x + (r() - 0.5) * 0.04, PALLET.h + layer * b.y + b.y / 2, z + (r() - 0.5) * 0.04, (r() - 0.5) * 0.12), c: colorJitter() });
+            outer.push({ m: mat(x + (r() - 0.5) * 0.04, PALLET.h + layer * b.y + b.y / 2, z + (r() - 0.5) * 0.04, (r() - 0.5) * 0.12), c: colorJitter() });
           }
       }
     } else {
-      for (let i = 0; i < (quality === 'low' ? 60 : 220); i++) {
-        const a = r() * Math.PI * 2;
-        const rad = BULK.radius * (0.7 + r() * 0.45);
-        const s = 0.03 + r() * 0.06;
-        lumps.push({ m: mat(Math.cos(a) * rad, s * 0.6, Math.sin(a) * rad, r() * 6, s, s * 0.8, s * 1.2, r(), r()), c: new THREE.Color().setScalar(0.7 + r() * 0.5) });
-      }
+      lumps.push(...charcoalLumps(BULK.radius, BULK.height, quality === 'low' ? 320 : quality === 'medium' ? 1000 : 1800, r));
     }
-    return { variants, support, pal, lumps, straps, buckles };
+    return { outer, inner, support, pal, lumps, straps, buckles };
   }, [spec, product, quality, seed]);
 
   const segs = quality === 'low' ? 7 : quality === 'medium' ? 10 : 14;
   if (spec.kind === 'board' || spec.kind === 'round') {
-    const geo = spec.kind === 'board' ? boardGeometry(spec.length, spec.pieceW, spec.pieceT) : poleGeometry(spec.length, spec.pieceW, segs);
+    const geo = (detail: PieceDetail) => (spec.kind === 'board' ? boardGeometry(spec.length, spec.pieceW, spec.pieceT, detail) : poleGeometry(spec.length, spec.pieceW, segs, detail));
+    const material = pieceMaterials(product, mats);
     return (
       <group>
-        <Instances geometry={geo} material={pieceMaterials(product, mats, 0)} items={data.variants[0]} shadows={shadows} />
-        <Instances geometry={geo} material={pieceMaterials(product, mats, 1)} items={data.variants[1]} shadows={shadows} />
+        <Instances geometry={geo(quality === 'low' ? 'plain' : 'sculpted')} material={material} items={data.outer} shadows={shadows} />
+        <Instances geometry={geo('plain')} material={material} items={data.inner} shadows={shadows} />
         <Instances geometry={unitBox()} material={mats.sticker} items={data.support} shadows={shadows} />
         <Instances geometry={unitBox()} material={mats.strap} items={data.straps} shadows={false} />
         <Instances geometry={unitBox()} material={mats.steel} items={data.buckles} shadows={false} />
@@ -171,7 +203,7 @@ export function ProductStack({ product, mats, quality, seed = 1 }: { product: Pr
       <group>
         <Instances geometry={unitBox()} material={mats.palletWood} items={data.pal.slats} shadows={shadows} />
         <Instances geometry={unitBox()} material={mats.palletWood} items={data.pal.blocks} shadows={shadows} />
-        <Instances geometry={bagGeometry(b.x, b.y, b.z)} material={(product.dimensions.weightKg ?? 0) <= 6 ? mats.sack5 : mats.sack15} items={data.variants[0]} shadows={shadows} />
+        <Instances geometry={bagGeometry(b.x, b.y, b.z)} material={(product.dimensions.weightKg ?? 0) <= 6 ? mats.sack5 : mats.sack15} items={data.outer} shadows={shadows} />
       </group>
     );
   }

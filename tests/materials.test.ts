@@ -21,7 +21,7 @@ const withRelief = (m: Mats) =>
   [m.woodSide, m.pole, m]
     .flatMap((group) => Object.values(group))
     .flat()
-    .filter((x) => (x as { bumpMap?: unknown }).bumpMap).length;
+    .filter((x) => (x as { normalMap?: unknown }).normalMap).length;
 
 beforeEach(() => {
   fontsLoaded = true;
@@ -45,7 +45,7 @@ describe('shared 3D materials', () => {
     expect(m.getMaterialsSync('medium')).toBe(full);
     const low = m.getMaterialsSync('low');
     expect(low).not.toBe(full);
-    expect(low.woodSide.pine[0].bumpMap).toBeNull();
+    expect(low.woodSide.pine.normalMap).toBeNull();
     expect(low.shaft.opacity).toBe(0);
     expect(m.getCachedMaterials('high')).toBe(full);
   });

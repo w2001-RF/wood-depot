@@ -8,6 +8,7 @@
     "build": "tsc --noEmit -p tsconfig.json && vite build && node scripts/prerender.mjs",
     "build:single": "vite build --mode single",
     "preview": "vite preview",
+    "renders": "node scripts/render-products.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run"
   },

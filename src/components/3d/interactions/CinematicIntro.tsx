@@ -4,9 +4,17 @@ import * as THREE from 'three';
 import { PLAYER } from '../../../config/depotLayout';
 import { useDepotStore } from '../../../stores/depotStore';
 import { prefersReducedMotion } from '../../../utils/webgl';
+import { type TimeKey, remapTime } from '../animation/time';
 import { setPose } from '../runtime';
 
-const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+/** share of the shot elapsed → share of the path flown: lingers on the facade, rushes the yard, slows through the door */
+const SHOT: readonly TimeKey[] = [
+  [0, 0],
+  [0.2, 0.05],
+  [0.56, 0.62],
+  [0.74, 0.84],
+  [1, 1],
+];
 
 /**
  * Entrance shot: from the road, over the yard, through the door, ending exactly
@@ -40,7 +48,7 @@ export function CinematicIntro() {
     const now = performance.now() / 1000;
     if (start.current === null) start.current = now;
     const p = Math.min(1, (now - start.current) / duration);
-    const k = ease(p);
+    const k = remapTime(p, SHOT);
     camera.position.copy(curve.getPoint(k));
     tmp.lerpVectors(lookA, lookB, Math.min(1, k * 1.15));
     camera.lookAt(tmp);

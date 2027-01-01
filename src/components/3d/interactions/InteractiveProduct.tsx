@@ -218,7 +218,7 @@ export const InteractiveElementGroup = memo(function InteractiveElementGroup({
     }
     return { geometry: geo, matrices: ms, tops: tp };
   }, [pieces, product, quality]);
-  const material = pieceMaterials(product, mats, ids[0].length);
+  const material = pieceMaterials(product, mats);
 
   useLayoutEffect(() => {
     const m = ref.current;

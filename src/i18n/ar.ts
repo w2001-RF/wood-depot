@@ -326,7 +326,8 @@ export const ar: Dict = {
   'gallery.greenhouse': 'البيوت البلاستيكية',
   'gallery.delivery': 'التوصيل',
   'gallery.all': 'الكل',
-  'gallery.demo': 'رسم توضيحي تجريبي — يستبدل بصوركم',
+  'gallery.demo': 'صورة ثلاثية الأبعاد',
+  'gallery.demoNote': 'المشاهد التي تحمل عبارة « صورة ثلاثية الأبعاد » صور تجريبية، تستبدل بصوركم.',
 
   'contact.title': 'موقعنا',
   'contact.address': 'العنوان',

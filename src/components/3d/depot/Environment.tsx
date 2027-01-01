@@ -1,11 +1,9 @@
 import { Environment as DreiEnvironment, Lightformer, Sky, Sparkles } from '@react-three/drei';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
-import { mergeVertices } from 'three-stdlib';
 import { SITE, WAREHOUSE } from '../../../config/depotLayout';
 import type { QualityLevel } from '../../../types';
 import type { DepotMaterials } from '../materials/materials';
-import { barkTexture, crownTexture } from '../materials/textures';
 
 /** Late-morning Gharb sun: high enough to light the yard, low enough for long shadows inside. */
 export const SUN_POS = new THREE.Vector3(-22, 34, 16);
@@ -50,7 +48,13 @@ export function Lighting({ quality }: { quality: QualityLevel }) {
       <Sky sunPosition={SUN_POS.toArray()} turbidity={7} rayleigh={1.2} mieCoefficient={0.006} mieDirectionalG={0.85} distance={4500} />
       <fog attach="fog" args={['#dccbb0', 45, 170]} />
       {quality !== 'low' && (
-        <DreiEnvironment resolution={64} frames={1}>
+        <DreiEnvironment resolution={128} frames={1} far={6000} environmentIntensity={0.5}>
+          {/* the HDR sky itself, captured once: metal and varnish reflect the real horizon */}
+          <Sky sunPosition={SUN_POS.toArray()} turbidity={7} rayleigh={1.2} mieCoefficient={0.006} mieDirectionalG={0.85} distance={4500} />
+          <mesh rotation-x={-Math.PI / 2} position={[0, -6, 0]}>
+            <circleGeometry args={[900, 32]} />
+            <meshBasicMaterial color="#a08660" />
+          </mesh>
           <Lightformer intensity={1.2} color="#fff2dc" position={[0, 10, 0]} scale={[30, 30, 1]} rotation-x={Math.PI / 2} />
           <Lightformer intensity={0.6} color="#d9b98a" position={[-20, 4, 0]} scale={[20, 6, 1]} rotation-y={Math.PI / 2} />
           <Lightformer intensity={0.4} color="#a9c0c8" position={[20, 6, -10]} scale={[20, 8, 1]} rotation-y={-Math.PI / 2} />
@@ -64,7 +68,6 @@ export function Ground({ mats }: { mats: DepotMaterials }) {
   const W = WAREHOUSE;
   const hallFront = useMemo(() => tiledPlane(W.maxX - W.minX, 16, 6), [W.maxX, W.minX]);
   const hallBack = useMemo(() => tiledPlane(W.maxX - W.minX, 12, 6), [W.maxX, W.minX]);
-  const court = useMemo(() => tiledPlane(W.maxX - W.minX, 16, 7), [W.maxX, W.minX]);
   const outside = useMemo(() => tiledPlane(260, 260, 9), []);
   const road = useMemo(() => tiledPlane(260, 9, 6), []);
   return (
@@ -74,7 +77,6 @@ export function Ground({ mats }: { mats: DepotMaterials }) {
         <meshStandardMaterial color="#5f5a53" roughness={0.95} />
       </mesh>
       <mesh geometry={hallFront} material={mats.concrete} position={[0, 0.005, -8]} receiveShadow />
-      <mesh geometry={court} material={mats.courtyard} position={[0, 0.004, -24]} receiveShadow />
       <mesh geometry={hallBack} material={mats.concrete} position={[0, 0.005, -38]} receiveShadow />
       {/* painted walkway lines down the central aisle */}
       {[-2.1, 2.1].map((x) =>
@@ -103,100 +105,6 @@ export function Dust({ quality }: { quality: QualityLevel }) {
   );
 }
 
-/** Foliage mass: a displaced sphere, flattened and drooping like eucalyptus leaf clusters. */
-function crownGeometry() {
-  let g: THREE.BufferGeometry = new THREE.IcosahedronGeometry(1, 3);
-  // weld the faceted sphere so the foliage shades smoothly instead of looking like rock
-  g.deleteAttribute('normal');
-  g.deleteAttribute('uv');
-  g = mergeVertices(g);
-  const pos = g.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    let x = pos.getX(i);
-    let y = pos.getY(i);
-    let z = pos.getZ(i);
-    const n = 1 + Math.sin(x * 3.1 + z * 2.3) * 0.07 + Math.sin(y * 5.7 - x * 4.1) * 0.04 + Math.cos(z * 6.3 + y * 2.9) * 0.03;
-    x *= n;
-    z *= n;
-    y = y < 0 ? y * 0.6 * n : y * 0.9 * n; // heavier, rounder underside that sags
-    pos.setXYZ(i, x, y, z);
-  }
-  const uv = new Float32Array(pos.count * 2);
-  for (let i = 0; i < pos.count; i++) {
-    uv[i * 2] = Math.atan2(pos.getZ(i), pos.getX(i)) / (Math.PI * 2) + 0.5;
-    uv[i * 2 + 1] = pos.getY(i) * 0.5 + 0.5;
-  }
-  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  g.computeVertexNormals();
-  return g;
-}
-
-/** Eucalyptus windbreak around the site — the typical Gharb horizon. */
-export function Trees({ quality }: { quality: QualityLevel }) {
-  const trees = useMemo(() => {
-    const out: { x: number; z: number; h: number; s: number }[] = [];
-    let seed = 3;
-    const r = () => {
-      seed = (seed * 9301 + 49297) % 233280;
-      return seed / 233280;
-    };
-    for (let i = 0; i < (quality === 'low' ? 12 : 26); i++) {
-      const side = i % 2 ? 1 : -1;
-      out.push({ x: side * (26 + r() * 14), z: 24 - i * 3.4 - r() * 2, h: 9 + r() * 7, s: 2.4 + r() * 1.8 });
-    }
-    for (let i = 0; i < 8; i++) out.push({ x: -20 + i * 6 + r() * 2, z: -70 - r() * 8, h: 10 + r() * 6, s: 3 + r() * 1.5 });
-    return out;
-  }, [quality]);
-  const parts = useMemo(() => {
-    let seed = 91;
-    const r = () => {
-      seed = (seed * 9301 + 49297) % 233280;
-      return seed / 233280;
-    };
-    const trunk: THREE.Matrix4[] = [];
-    const crown: THREE.Matrix4[] = [];
-    const crownColors: THREE.Color[] = [];
-    trees.forEach((t, i) => {
-      // eucalyptus lean a little: the crown follows the top of the trunk
-      const lz = (r() - 0.5) * 0.09;
-      const lx = (r() - 0.5) * 0.09;
-      const tx = t.x - Math.sin(lz) * t.h * 0.85;
-      const tz = t.z + Math.sin(lx) * t.h * 0.85;
-      trunk.push(mtx([t.x - Math.sin(lz) * t.h * 0.45, t.h * 0.45, t.z + Math.sin(lx) * t.h * 0.45], [lx, 0, lz], [1 + r() * 0.25, t.h * 0.9, 1 + r() * 0.25]));
-      const blobs: [number, number, number, number][] = [
-        [0, 0.82, 0, 0.95],
-        [0.45, 0.7, 0.2, 0.75],
-        [-0.4, 0.92, -0.15, 0.7],
-        [-0.15, 0.68, 0.4, 0.62],
-        [0.2, 1.0, -0.3, 0.58],
-      ];
-      blobs.forEach(([bx, by, bz, k], j) => {
-        crown.push(mtx([tx + bx * t.s, t.h * by, tz + bz * t.s], [0, i + j * 1.7, 0], [t.s * k * 1.05, t.s * k * 0.95, t.s * k * 1.05]));
-        // each tree has its own tint of silver-green; blobs vary around it
-        const base = 0.85 + ((i * 37) % 10) / 40;
-        crownColors.push(new THREE.Color(base * (0.9 + r() * 0.2), base * (0.92 + r() * 0.16), base * (0.88 + r() * 0.2)));
-      });
-    });
-    return { trunk, crown, crownColors };
-  }, [trees]);
-  const geos = useMemo(() => ({ trunk: new THREE.CylinderGeometry(0.12, 0.3, 1, 8), crown: crownGeometry() }), []);
-  const matsT = useMemo(() => {
-    const bark = barkTexture();
-    const leaf = crownTexture(256);
-    leaf.repeat.set(2, 2);
-    return {
-      trunk: new THREE.MeshStandardMaterial({ map: bark, roughness: 0.92 }),
-      crown: new THREE.MeshStandardMaterial({ map: leaf, bumpMap: quality === 'low' ? null : leaf, bumpScale: 0.8, roughness: 0.95 }),
-    };
-  }, [quality]);
-  return (
-    <group>
-      <MatrixInstances geometry={geos.trunk} material={matsT.trunk} matrices={parts.trunk} castShadow={quality === 'high'} />
-      <MatrixInstances geometry={geos.crown} material={matsT.crown} matrices={parts.crown} colors={parts.crownColors} castShadow={quality === 'high'} />
-    </group>
-  );
-}
-
 /** Static instanced mesh from a list of matrices (one draw call per material group). */
 export function MatrixInstances({ geometry, material, matrices, colors, castShadow = false, receiveShadow = false }: { geometry: THREE.BufferGeometry; material: THREE.Material | THREE.Material[]; matrices: THREE.Matrix4[]; colors?: THREE.Color[]; castShadow?: boolean; receiveShadow?: boolean }) {
   const ref = useRef<THREE.InstancedMesh>(null);
@@ -215,6 +123,6 @@ export function MatrixInstances({ geometry, material, matrices, colors, castShad
   return <instancedMesh ref={ref} args={[geometry, material, matrices.length]} castShadow={castShadow} receiveShadow={receiveShadow} raycast={() => null} />;
 }
 
-export function mtx(pos: [number, number, number], rot: [number, number, number] = [0, 0, 0], scale: [number, number, number] = [1, 1, 1]) {
+export function mtx(pos: [number, number, number], rot: [number, number, number, THREE.EulerOrder?] = [0, 0, 0], scale: [number, number, number] = [1, 1, 1]) {
   return new THREE.Matrix4().compose(new THREE.Vector3(...pos), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)), new THREE.Vector3(...scale));
 }

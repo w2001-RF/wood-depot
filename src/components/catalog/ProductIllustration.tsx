@@ -1,15 +1,35 @@
 import { type ReactElement, useState } from 'react';
 import type { Product } from '../../types';
 import { TONES } from '../../config/woodTones';
+import { RENDER_WIDTHS, rendersOf } from '../../services/renders';
 
 /**
- * Drawn product image used until real photos exist (product.image). Proportions
- * follow the product's real section so cards are honest about what you get.
+ * Product picture, best source first: the business's own photo, then a studio
+ * render of the 3D pile (services/renders.ts), then a drawing for sizes that were
+ * never rendered. All follow the product's real section, so cards are honest
+ * about what you get.
  */
 export function ProductIllustration({ product, className = '', alt = '', eager = false }: { product: Product; className?: string; alt?: string; eager?: boolean }) {
   const [broken, setBroken] = useState(false);
+  const [noRender, setNoRender] = useState(false);
+  const render = noRender ? null : rendersOf(product);
   if (product.image && !broken)
     return <img src={product.image} alt={alt} loading={eager ? 'eager' : 'lazy'} onError={() => setBroken(true)} className={`h-full w-full object-cover ${className}`} />;
+  if (render)
+    return (
+      <img
+        src={render.small}
+        srcSet={`${render.small} ${RENDER_WIDTHS[0]}w, ${render.large} ${RENDER_WIDTHS[1]}w`}
+        sizes={eager ? '(min-width: 1024px) 50vw, 100vw' : '(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw'}
+        width={480}
+        height={320}
+        alt={alt}
+        loading={eager ? 'eager' : 'lazy'}
+        decoding="async"
+        onError={() => setNoRender(true)}
+        className={`wd-product-bg h-full w-full object-contain ${className}`}
+      />
+    );
   const id = `g-${product.id}`;
   return (
     <svg viewBox="0 0 240 160" className={`h-full w-full ${className}`} aria-hidden="true">

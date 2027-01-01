@@ -8,7 +8,7 @@ import { useDepotStore } from '../../../stores/depotStore';
 import { prefersReducedMotion } from '../../../utils/webgl';
 import { SUN_POS, tiledPlane } from '../depot/Environment';
 import { HangingSign } from '../depot/Warehouse';
-import { getMaterialsSync, type DepotMaterials } from '../materials/materials';
+import { getMaterialsSync, prepareDepotAssets, type DepotMaterials } from '../materials/materials';
 import { ProductStack } from '../products/ProductStack';
 
 const W = WAREHOUSE;
@@ -120,6 +120,9 @@ function Scene() {
     </>
   );
 }
+
+/** Draws the materials over several frames, so the page keeps responding meanwhile. */
+export const prepareLanding = () => prepareDepotAssets(useDepotStore.getState().quality, () => {});
 
 /** Cinematic exterior for the home hero — light enough to load first. */
 export default function LandingScene({ active }: { active: boolean }) {

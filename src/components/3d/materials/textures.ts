@@ -21,7 +21,7 @@ function canvas(w: number, h = w) {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
-  const ctx = c.getContext('2d')!;
+  const ctx = c.getContext('2d', { willReadFrequently: true })!;
   return { c, ctx };
 }
 
@@ -48,176 +48,406 @@ function grainNoise(ctx: CanvasRenderingContext2D, w: number, h: number, amount:
 }
 
 /**
- * Sawn-face wood. Grain runs along U (horizontal) by default; `vertical` flips
- * it for cylinder sides whose length runs along V.
+ * PBR maps of one material, all tiling alike.
+ * `surface` packs three maps in the channels three.js reads for each of them:
+ * R = cavity (ambient occlusion), G = roughness, B = metalness.
  */
-export function woodSideTexture(tone: WoodTone, size: number, seed: number, vertical = false) {
-  const { c, ctx } = canvas(size);
-  const col = TONES[tone];
-  const r = rng(seed);
-  ctx.fillStyle = col.base;
-  ctx.fillRect(0, 0, size, size);
-  if (vertical) {
-    ctx.translate(size, 0);
-    ctx.rotate(Math.PI / 2);
-  }
-  // broad tonal bands (early/late wood)
-  for (let i = 0; i < 9; i++) {
-    const y = r() * size;
-    const g = ctx.createLinearGradient(0, y - 30, 0, y + 30);
-    g.addColorStop(0, 'rgba(0,0,0,0)');
-    g.addColorStop(0.5, r() > 0.5 ? `${col.light}55` : `${col.dark}33`);
-    g.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, y - 30, size, 60);
-  }
-  // sapwood / heartwood drift: one edge of the board is paler, as in real pine
-  const drift = ctx.createLinearGradient(0, 0, 0, size);
-  const flip = r() < 0.5;
-  drift.addColorStop(flip ? 0 : 1, `${col.light}66`);
-  drift.addColorStop(flip ? 1 : 0, `${col.dark}30`);
-  ctx.fillStyle = drift;
-  ctx.fillRect(0, 0, size, size);
-  // fine grain lines with gentle waviness
-  const lines = Math.round(size / 3.2);
-  for (let i = 0; i < lines; i++) {
-    const y0 = (i / lines) * size + r() * 3;
-    const amp = 1 + r() * 4;
-    const freq = 0.004 + r() * 0.01;
-    const ph = r() * 10;
-    ctx.beginPath();
-    for (let x = 0; x <= size; x += 8) {
-      const y = y0 + Math.sin(x * freq + ph) * amp + Math.sin(x * freq * 3.1 + ph * 2) * amp * 0.25;
-      if (x === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
-    const dark = r() < 0.7;
-    ctx.strokeStyle = dark ? `rgba(70,40,15,${0.06 + r() * 0.16})` : `rgba(255,235,200,${0.05 + r() * 0.1})`;
-    ctx.lineWidth = 0.6 + r() * 1.6;
-    ctx.stroke();
-  }
-  // resin streaks (conifers): short amber smears along the grain
-  for (let i = 0; i < 3; i++) {
-    const x = r() * size;
-    const y = r() * size;
-    ctx.strokeStyle = `rgba(190,120,40,${0.1 + r() * 0.12})`;
-    ctx.lineWidth = 2 + r() * 3;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(x + 30 + r() * 90, y + (r() - 0.5) * 6);
-    ctx.stroke();
-  }
-  // rough-sawn circular-saw arcs across the grain (sold "brut de sciage")
-  for (let x = r() * 20; x < size; x += 9 + r() * 14) {
-    ctx.strokeStyle = `rgba(60,35,12,${0.03 + r() * 0.05})`;
-    ctx.lineWidth = 1 + r() * 1.5;
-    ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.quadraticCurveTo(x + 14 + r() * 8, size / 2, x, size);
-    ctx.stroke();
-  }
-  // knots: the detail that makes timber read as real
-  const knots = 1 + Math.floor(r() * 3);
-  for (let k = 0; k < knots; k++) {
-    const kx = r() * size;
-    const ky = r() * size;
-    const kr = 4 + r() * 9;
-    for (let ring = 5; ring >= 0; ring--) {
-      ctx.beginPath();
-      ctx.ellipse(kx, ky, kr * (1 + ring * 0.9) * 1.8, kr * (1 + ring * 0.55), 0, 0, Math.PI * 2);
-      ctx.strokeStyle = `rgba(80,45,18,${0.05 + (5 - ring) * 0.03})`;
-      ctx.lineWidth = 1.2;
-      ctx.stroke();
-    }
-    ctx.beginPath();
-    ctx.ellipse(kx, ky, kr * 1.4, kr, 0, 0, Math.PI * 2);
-    ctx.fillStyle = col.dark;
-    ctx.globalAlpha = 0.85;
-    ctx.fill();
-    ctx.globalAlpha = 1;
-  }
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  grainNoise(ctx, size, size, 14, r);
-  return finish(c);
+export interface PbrMaps {
+  map: THREE.CanvasTexture;
+  normal: THREE.CanvasTexture | null;
+  surface: THREE.CanvasTexture | null;
 }
 
-/** End grain: growth rings around an off-centre pith, with a drying check. */
-export function endGrainTexture(tone: WoodTone, size: number, seed: number) {
-  const { c, ctx } = canvas(size);
-  const col = TONES[tone];
+const byte = (v: number) => (v <= 0 ? 0 : v >= 1 ? 255 : v * 255);
+
+/** Tangent-space normal map from the height kept in the red channel of a canvas. */
+function normalsFrom(height: HTMLCanvasElement, strength: number) {
+  const w = height.width;
+  const h = height.height;
+  const from = height.getContext('2d')!.getImageData(0, 0, w, h).data;
+  const { c, ctx } = canvas(w, h);
+  const img = ctx.createImageData(w, h);
+  const d = img.data;
+  // slopes per tile, not per pixel: same relief whatever the texture size
+  const kx = (strength * w) / 512 / 255;
+  const ky = (strength * h) / 512 / 255;
+  for (let y = 0, i = 0; y < h; y++) {
+    const up = ((y + h - 1) % h) * w;
+    const down = ((y + 1) % h) * w;
+    for (let x = 0; x < w; x++, i += 4) {
+      const nx = (from[(y * w + ((x + w - 1) % w)) * 4] - from[(y * w + ((x + 1) % w)) * 4]) * kx;
+      const ny = (from[(down + x) * 4] - from[(up + x) * 4]) * ky;
+      const k = 127.5 / Math.sqrt(nx * nx + ny * ny + 1);
+      d[i] = nx * k + 127.5;
+      d[i + 1] = ny * k + 127.5;
+      d[i + 2] = k + 127.5;
+      d[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return finish(c, true, false);
+}
+
+/** Completes a colour texture with a height/roughness/metalness canvas. */
+function pbr(map: THREE.CanvasTexture, data: HTMLCanvasElement | null, strength: number): PbrMaps {
+  return { map, normal: data && normalsFrom(data, strength), surface: data && finish(data, true, false) };
+}
+
+/**
+ * Derives the physical surface of a drawn colour texture. `read` gets each
+ * pixel (luminance and warmth 0..1, position) and returns [height, roughness, metalness].
+ */
+export function surfaceFrom(map: THREE.CanvasTexture, strength: number, read: (lum: number, warmth: number, u: number, v: number) => [number, number, number]): PbrMaps {
+  const src = map.image as HTMLCanvasElement;
+  const w = src.width;
+  const h = src.height;
+  const from = src.getContext('2d')!.getImageData(0, 0, w, h).data;
+  const { c, ctx } = canvas(w, h);
+  const img = ctx.createImageData(w, h);
+  const d = img.data;
+  for (let y = 0, i = 0; y < h; y++)
+    for (let x = 0; x < w; x++, i += 4) {
+      const lum = (from[i] * 0.3 + from[i + 1] * 0.59 + from[i + 2] * 0.11) / 255;
+      const [height, rough, metal] = read(lum, (from[i] - from[i + 2]) / 255, x / w, y / h);
+      d[i] = byte(height);
+      d[i + 1] = byte(rough);
+      d[i + 2] = byte(metal);
+      d[i + 3] = 255;
+    }
+  ctx.putImageData(img, 0, 0);
+  return pbr(map, c, strength);
+}
+
+const TAU = Math.PI * 2;
+const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+/** signed distance on a 0..1 tile */
+const wrap = (d: number) => d - Math.round(d);
+
+/** Smooth value noise that tiles over nu × nv cells. */
+function tileNoise(nu: number, nv: number, rand: () => number) {
+  const g = Float32Array.from({ length: nu * nv }, () => rand());
+  return (u: number, v: number) => {
+    const x = (u - Math.floor(u)) * nu;
+    const y = (v - Math.floor(v)) * nv;
+    const x0 = Math.floor(x) % nu;
+    const y0 = Math.floor(y) % nv;
+    const x1 = (x0 + 1) % nu;
+    const y1 = (y0 + 1) % nv;
+    let fx = x - Math.floor(x);
+    let fy = y - Math.floor(y);
+    fx *= fx * (3 - 2 * fx);
+    fy *= fy * (3 - 2 * fy);
+    const a = g[y0 * nu + x0] + (g[y0 * nu + x1] - g[y0 * nu + x0]) * fx;
+    const b = g[y1 * nu + x0] + (g[y1 * nu + x1] - g[y1 * nu + x0]) * fx;
+    return a + (b - a) * fy;
+  };
+}
+
+interface GrainSpec {
+  tone: WoodTone;
+  /** pixels along the grain, and across it */
+  along: number;
+  across: number;
+  seed: number;
+  rings: number;
+  knots: number;
+  /** strength of the circular-saw ridges (0 = peeled, not sawn) */
+  kerf: number;
+  /** grain runs down the canvas instead of across it */
+  vertical?: boolean;
+  relief: boolean;
+}
+
+/**
+ * Wood computed as a field of growth rings rather than drawn strokes: the rings
+ * bend around the knots, the hard latewood stands proud of the soft earlywood,
+ * and saw ridges cross the grain. Tiles in both directions, so every board can
+ * start anywhere in it (see boardUv.ts) without a visible joint.
+ */
+function grainMaps({ tone, along, across, seed, rings, knots, kerf, vertical = false, relief }: GrainSpec): { map: THREE.CanvasTexture; data: HTMLCanvasElement | null } {
   const r = rng(seed);
-  ctx.fillStyle = col.light;
+  const col = TONES[tone];
+  const light = rgb(col.light);
+  const base = rgb(col.base);
+  const dark = rgb(col.dark);
+  const W = vertical ? across : along;
+  const H = vertical ? along : across;
+  const { c, ctx } = canvas(W, H);
+  const img = ctx.createImageData(W, H);
+  const d = img.data;
+  const rel = relief ? canvas(W, H) : null;
+  const relImg = rel?.ctx.createImageData(W, H);
+  const rd = relImg?.data;
+
+  const fibre = tileNoise(10, Math.round(across / 2.2), r);
+  const pores = tileNoise(Math.round(along / 9), Math.round(across / 2), r);
+  const patch = tileNoise(3, 5, r);
+  const bow = tileNoise(3, 4, r);
+  const sway = tileNoise(7, 9, r);
+  const ringTone = Float32Array.from({ length: rings }, () => 0.45 + r() * 0.55);
+  const p1 = r() * TAU;
+  const p2 = r() * TAU;
+  const ridges = Math.round(along / 7);
+  const ridgeDepth = Float32Array.from({ length: ridges }, () => 0.3 + r() * 0.7);
+  const ks = Array.from({ length: knots }, () => ({ u: r(), v: r(), s: 0.0055 + r() * 0.0075 }));
+
+  for (let j = 0; j < across; j++) {
+    const v = j / across;
+    const spacing = (Math.sin(TAU * 2 * v + p1) * 1.6 + Math.sin(TAU * 5 * v + p2) * 0.7) * (rings / 60);
+    const sawBow = 0.012 * Math.sin(TAU * v);
+    for (let i = 0; i < along; i++) {
+      const u = i / along;
+      let shift = (bow(u, v) - 0.5) * 0.085 + (sway(u, v) - 0.5) * 0.014;
+      let core = 0; // 1 inside a knot
+      let halo = 0;
+      for (const k of ks) {
+        const du = wrap(u - k.u);
+        if (du > 0.12 || du < -0.12) continue;
+        const dv = wrap(v - k.v);
+        if (dv > 0.1 || dv < -0.1) continue;
+        const a = du / (k.s * 1.35);
+        const b = dv / k.s;
+        const q = a * a + b * b;
+        // the trunk grew around the branch: rings are pushed aside, then close again
+        shift -= (dv >= 0 ? 1 : -1) * k.s * 1.5 * Math.exp(-(a * a) / 7) * Math.exp(-Math.abs(b) / 3.2);
+        if (q < 1.25) core = Math.max(core, q < 0.8 ? 1 : (1.25 - q) / 0.45);
+        halo = Math.max(halo, Math.exp(-q / 5));
+      }
+      const phase = (v + shift) * rings + spacing;
+      const n = Math.floor(phase);
+      const f = phase - n;
+      // earlywood darkens slowly into latewood, then the next spring starts abruptly
+      const late = (f < 0.9 ? Math.pow(f / 0.9, 2.6) : (1 - f) * 10) * ringTone[((n % rings) + rings) % rings];
+      const fib = fibre(u, v) - 0.5;
+      const pore = pores(u, v);
+      const speck = pore > 0.8 ? (pore - 0.8) * 1.6 : 0;
+      const ridgePos = (((u + sawBow) % 1) + 1) * ridges;
+      const ridgeN = Math.floor(ridgePos) % ridges;
+      const saw = kerf * ridgeDepth[ridgeN] * (0.5 - 0.5 * Math.cos(TAU * (ridgePos - Math.floor(ridgePos))));
+      const drift = patch(u, v);
+
+      let t = late * 0.62 + halo * 0.35 + speck + fib * 0.34 + saw * 0.06;
+      if (core > 0) t += core * (0.75 + 0.25 * Math.sin(f * TAU));
+      const shade = 1 + (r() - 0.5) * 0.05;
+      const o = (vertical ? i * W + j : j * W + i) * 4;
+      for (let ch = 0; ch < 3; ch++) {
+        const ground = light[ch] + (base[ch] - light[ch]) * (0.15 + drift * 1.1);
+        d[o + ch] = (ground + (dark[ch] - ground) * (t < 0 ? t * 0.5 : t)) * shade;
+      }
+      d[o + 3] = 255;
+      if (rd) {
+        rd[o] = byte(0.42 + late * 0.2 + fib * 0.26 - speck * 0.5 + saw * 0.13 - core * 0.12);
+        rd[o + 1] = byte(0.86 - late * 0.14 + fib * 0.12 - core * 0.26 + saw * 0.06);
+        rd[o + 3] = 255;
+      }
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  if (rel && relImg) rel.ctx.putImageData(relImg, 0, 0);
+  return { map: finish(c), data: rel && rel.c };
+}
+
+/** Rough-sawn face, grain along U. One tile is 1.1 m square, finer across the grain than along it. */
+export function woodSideTexture(tone: WoodTone, size: number, seed: number, relief = true): PbrMaps {
+  const { map, data } = grainMaps({ tone, along: size, across: size * 2, seed, rings: 84, knots: 9, kerf: 1, relief });
+  return pbr(map, data, 2.2);
+}
+
+/** One timber end: growth rings around an off-centre pith, with drying checks. */
+function drawBoardEnd(ctx: CanvasRenderingContext2D, size: number, col: (typeof TONES)[WoodTone], r: () => number) {
+  // end grain drinks light: darker than the faces, and darker still at the heart
+  ctx.fillStyle = col.base;
   ctx.fillRect(0, 0, size, size);
   const cx = size * (0.2 + r() * 0.6);
   const cy = size * (r() < 0.5 ? -0.3 : 1.3) * (0.6 + r() * 0.5);
   for (let i = 0; i < 70; i++) {
-    const rad = i * size * 0.035 + r() * 3;
     ctx.beginPath();
-    ctx.arc(cx, cy, rad, 0, Math.PI * 2);
-    ctx.strokeStyle = `rgba(110,65,25,${0.12 + r() * 0.18})`;
-    ctx.lineWidth = 1 + r() * 3;
+    ctx.arc(cx, cy, i * size * 0.035 + r() * 3, 0, TAU);
+    ctx.strokeStyle = `rgba(96,52,18,${0.2 + r() * 0.36})`;
+    ctx.lineWidth = 1 + r() * size * 0.012;
     ctx.stroke();
   }
-  // drying checks radiating from the pith
+  const ex = Math.max(0, Math.min(size, cx));
+  const ey = Math.max(0, Math.min(size, cy));
   for (let i = 0; i < 2 + Math.floor(r() * 3); i++) {
-    const ex = Math.max(0, Math.min(size, cx));
-    const ey = Math.max(0, Math.min(size, cy));
     const ang = Math.atan2(size * 0.5 - ey, size * 0.5 - ex) + (r() - 0.5) * 1.2;
+    const len = size * (0.35 + r() * 0.5);
     ctx.beginPath();
     ctx.moveTo(ex, ey);
-    ctx.lineTo(ex + Math.cos(ang) * size * (0.35 + r() * 0.5), ey + Math.sin(ang) * size * (0.35 + r() * 0.5));
-    ctx.strokeStyle = 'rgba(35,18,6,0.4)';
-    ctx.lineWidth = 1 + r() * 1.5;
+    ctx.lineTo(ex + Math.cos(ang) * len, ey + Math.sin(ang) * len);
+    ctx.strokeStyle = 'rgba(35,18,6,0.6)';
+    ctx.lineWidth = 1 + r() * 2;
     ctx.stroke();
   }
-  // darker rim: the rounded arris and saw kerf catch less light
-  const rim = ctx.createRadialGradient(size / 2, size / 2, size * 0.32, size / 2, size / 2, size * 0.75);
-  rim.addColorStop(0, 'rgba(60,30,10,0)');
-  rim.addColorStop(1, 'rgba(60,30,10,0.38)');
-  ctx.fillStyle = rim;
+  // the rounded edge turns away from the light, which separates board from board
+  for (const [x0, y0, x1, y1] of [[0, 0, 0.16, 0], [1, 0, 0.84, 0], [0, 0, 0, 0.2], [0, 1, 0, 0.8]]) {
+    const edge = ctx.createLinearGradient(x0 * size, y0 * size, x1 * size, y1 * size);
+    edge.addColorStop(0, 'rgba(50,26,10,0.6)');
+    edge.addColorStop(1, 'rgba(50,26,10,0)');
+    ctx.fillStyle = edge;
+    ctx.fillRect(0, 0, size, size);
+  }
+}
+
+/** One log end: full rings around the pith, dark heartwood, star checks and a bark rim. */
+function drawLogEnd(ctx: CanvasRenderingContext2D, size: number, col: (typeof TONES)[WoodTone], r: () => number) {
+  ctx.fillStyle = col.light;
   ctx.fillRect(0, 0, size, size);
-  // saw marks
-  for (let y = 0; y < size; y += 3) {
-    ctx.fillStyle = `rgba(0,0,0,${r() * 0.04})`;
-    ctx.fillRect(0, y, size, 1);
+  const c = size / 2;
+  const px = c + (r() - 0.5) * size * 0.12;
+  const py = c + (r() - 0.5) * size * 0.12;
+  const heart = ctx.createRadialGradient(px, py, 0, px, py, size * 0.36);
+  heart.addColorStop(0, col.dark);
+  heart.addColorStop(0.75, col.base);
+  heart.addColorStop(1, `${col.base}00`);
+  ctx.fillStyle = heart;
+  ctx.fillRect(0, 0, size, size);
+  for (let i = 1; i < 22; i++) {
+    const k = i / 22;
+    ctx.beginPath();
+    // rings start at the pith and settle on the centre of the log
+    ctx.ellipse(px + (c - px) * k, py + (c - py) * k, k * size * 0.5, k * size * (0.48 + r() * 0.02), r() * 3, 0, TAU);
+    ctx.strokeStyle = `rgba(70,36,14,${0.2 + r() * 0.3})`;
+    ctx.lineWidth = 0.8 + r() * size * 0.01;
+    ctx.stroke();
+  }
+  const checks = 4 + Math.floor(r() * 4);
+  for (let i = 0; i < checks; i++) {
+    const a = (i / checks) * TAU + r() * 0.7;
+    const len = size * (0.2 + r() * 0.26);
+    ctx.beginPath();
+    ctx.moveTo(px, py);
+    ctx.lineTo(px + Math.cos(a) * len, py + Math.sin(a) * len);
+    ctx.strokeStyle = 'rgba(28,14,6,0.6)';
+    ctx.lineWidth = 0.8 + r() * size * 0.014;
+    ctx.stroke();
   }
   ctx.beginPath();
-  ctx.moveTo(cx, Math.max(0, Math.min(size, cy)));
-  ctx.lineTo(cx + (r() - 0.5) * size * 0.4, size * 0.5);
-  ctx.strokeStyle = 'rgba(40,20,5,0.35)';
-  ctx.lineWidth = 1.5;
+  ctx.arc(c, c, size * 0.47, 0, TAU);
+  ctx.strokeStyle = 'rgba(58,34,20,0.75)';
+  ctx.lineWidth = size * 0.045;
   ctx.stroke();
+}
+
+/**
+ * End grain atlas, 2 × 2: two board ends on top, two log ends below. Each piece
+ * picks a column and a mirroring (boardUv.ts), so a pile shows many different ends.
+ */
+export function endGrainTexture(tone: WoodTone, size: number, seed: number) {
+  const { c, ctx } = canvas(size);
+  const col = TONES[tone];
+  const r = rng(seed);
+  const cell = size / 2;
+  for (let i = 0; i < 4; i++) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect((i % 2) * cell, i < 2 ? 0 : cell, cell, cell);
+    ctx.clip();
+    ctx.translate((i % 2) * cell, i < 2 ? 0 : cell);
+    (i < 2 ? drawBoardEnd : drawLogEnd)(ctx, cell, col, r);
+    // cross-cut saw marks
+    for (let y = 0; y < cell; y += 3) {
+      ctx.fillStyle = `rgba(0,0,0,${r() * 0.05})`;
+      ctx.fillRect(0, y, cell, 1);
+    }
+    ctx.restore();
+  }
   grainNoise(ctx, size, size, 18, r);
   return finish(c, false);
 }
 
-/** Peeled pole: grain along V, with a few bark remnants. */
-export function poleTexture(tone: WoodTone, size: number, seed: number) {
-  const t = woodSideTexture(tone, size, seed, true);
-  const ctx = (t.image as HTMLCanvasElement).getContext('2d')!;
+/** Peeled pole: grain along V, circumference along U, with bark remnants and long drying cracks. */
+export function poleTexture(tone: WoodTone, size: number, seed: number, relief = true): PbrMaps {
+  const maps = grainMaps({ tone, along: size, across: size, seed, rings: 22, knots: 4, kerf: 0, vertical: true, relief });
+  const colour = (maps.map.image as HTMLCanvasElement).getContext('2d')!;
+  const surface = maps.data && maps.data.getContext('2d')!;
   const r = rng(seed + 99);
-  for (let i = 0; i < 14; i++) {
+  /** same stroke in colour and in relief, repeated across the tile edges */
+  const both = (x: number, y: number, style: string, height: string, draw: (ctx: CanvasRenderingContext2D) => void) => {
+    for (const [ctx, paint] of [[colour, style], [surface, height]] as const) {
+      if (!ctx) continue;
+      ctx.fillStyle = ctx.strokeStyle = paint;
+      for (const ox of [x, x - size])
+        for (const oy of [y, y - size]) {
+          ctx.save();
+          ctx.translate(ox, oy);
+          draw(ctx);
+          ctx.restore();
+        }
+    }
+  };
+  // bark left by the peeler stands proud of the wood and is rougher
+  for (let i = 0; i < 16; i++) {
+    const w = 3 + r() * 9;
+    const h = (20 + r() * size * 0.28) / 2;
+    const bend = (r() - 0.5) * 8;
+    both(r() * size, r() * size, `rgba(66,42,27,${0.35 + r() * 0.4})`, 'rgba(210,250,0,0.55)', (ctx) => {
+      ctx.beginPath();
+      ctx.moveTo(0, -h);
+      ctx.quadraticCurveTo(w + bend, 0, 0, h);
+      ctx.quadraticCurveTo(-w + bend, 0, 0, -h);
+      ctx.fill();
+    });
+  }
+  // longitudinal drying cracks
+  for (let i = 0; i < 26; i++) {
+    const a = (r() - 0.5) * 6;
+    const b = (r() - 0.5) * 8;
+    const len = size * (0.12 + r() * 0.3);
+    const wide = 0.8 + r() * 1.8;
+    both(r() * size, r() * size, `rgba(35,22,12,${0.3 + r() * 0.35})`, 'rgba(0,255,0,0.7)', (ctx) => {
+      ctx.lineWidth = wide;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.bezierCurveTo(a, len * 0.3, -a, len * 0.7, b, len);
+      ctx.stroke();
+    });
+  }
+  maps.map.needsUpdate = true;
+  return pbr(maps.map, maps.data, 3);
+}
+
+/**
+ * Worn paint: hand-rubbed, scratched and chipped, mostly neutral so the material
+ * colour tints it. Chips show bare steel (metal, smoother, slightly sunken).
+ */
+export function wornPaintTexture(size: number, seed: number): PbrMaps {
+  const { c, ctx } = canvas(size);
+  const r = rng(seed);
+  ctx.fillStyle = '#f2f2f2';
+  ctx.fillRect(0, 0, size, size);
+  for (let i = 0; i < 40; i++) {
     const x = r() * size;
-    const h = 20 + r() * size * 0.3;
     const y = r() * size;
-    ctx.fillStyle = `rgba(70,45,28,${0.35 + r() * 0.35})`;
+    const rad = size * (0.05 + r() * 0.14);
+    const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
+    g.addColorStop(0, `rgba(${r() < 0.6 ? '150,140,125' : '255,255,255'},0.16)`);
+    g.addColorStop(1, 'rgba(200,200,200,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  }
+  // rust-brown chips and scratches: recognised by their warmth in the surface map
+  for (let i = 0; i < 26; i++) {
+    ctx.fillStyle = `rgba(150,104,70,${0.5 + r() * 0.4})`;
     ctx.beginPath();
-    ctx.ellipse(x, y, 3 + r() * 8, h / 2, 0, 0, Math.PI * 2);
+    ctx.ellipse(r() * size, r() * size, 0.8 + r() * 2.6, 0.8 + r() * 1.8, r() * 3, 0, TAU);
     ctx.fill();
   }
-  // longitudinal fissures of eucalyptus bark / drying cracks
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < 12; i++) {
     const x = r() * size;
-    const y0 = r() * size;
-    ctx.strokeStyle = `rgba(35,22,12,${0.18 + r() * 0.3})`;
-    ctx.lineWidth = 0.8 + r() * 1.6;
+    const y = r() * size;
+    ctx.strokeStyle = `rgba(160,118,84,${0.25 + r() * 0.3})`;
+    ctx.lineWidth = 0.7;
     ctx.beginPath();
-    ctx.moveTo(x, y0);
-    ctx.bezierCurveTo(x + (r() - 0.5) * 6, y0 + 40, x + (r() - 0.5) * 6, y0 + 90, x + (r() - 0.5) * 8, y0 + 120 + r() * 150);
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + (r() - 0.5) * size * 0.2, y + (r() - 0.5) * size * 0.1);
     ctx.stroke();
   }
-  t.needsUpdate = true;
-  return t;
+  grainNoise(ctx, size, size, 8, r);
+  return surfaceFrom(finish(c), 1.2, (lum, warmth) => {
+    const chip = Math.min(1, Math.max(0, (warmth - 0.08) * 5));
+    return [0.6 + (lum - 0.9) * 0.4 - chip * 0.25, 0.48 + (0.95 - lum) * 1.1 + chip * 0.12, chip * 0.7];
+  });
 }
 
 /** Polished-trowel concrete with slab joints every tile. */
@@ -347,6 +577,24 @@ export function groundTexture(size: number, seed = 11) {
   }
   grainNoise(ctx, size, size, 26, r);
   return finish(c);
+}
+
+/** Depot flag: woven cloth in the house green with an ochre band. */
+export function flagTexture() {
+  const { c, ctx } = canvas(256, 160);
+  ctx.fillStyle = '#1f4a37';
+  ctx.fillRect(0, 0, 256, 160);
+  ctx.fillStyle = '#c99a2e';
+  ctx.fillRect(0, 112, 256, 20);
+  // stacked boards, the site's emblem
+  ctx.fillStyle = '#efe6d4';
+  for (const [x, y, w] of [[104, 30, 48], [92, 50, 72], [80, 70, 96]]) ctx.fillRect(x, y, w, 13);
+  for (let i = 0; i < 256; i += 2) {
+    ctx.fillStyle = 'rgba(0,0,0,0.07)';
+    ctx.fillRect(i, 0, 1, 160);
+    if (i < 160) ctx.fillRect(0, i, 256, 1);
+  }
+  return finish(c, false);
 }
 
 /** Corrugated sheet (colour + matching bump). */
@@ -614,35 +862,172 @@ export function barkTexture(seed = 17) {
   return finish(c);
 }
 
-/** Eucalyptus foliage: silvery blue-green with drooping, narrow leaves. */
-export function crownTexture(size = 256, seed = 23) {
+/** Hanging spray of eucalyptus leaves on a transparent card: long, curved, silver-green. */
+export function leafSprayTexture(size = 256, seed = 23) {
   const { c, ctx } = canvas(size);
   const r = rng(seed);
-  ctx.fillStyle = '#566f48';
+  // nearly invisible leaf green everywhere, so shrunken copies do not get black outlines
+  ctx.fillStyle = 'rgba(96,118,78,0.02)';
   ctx.fillRect(0, 0, size, size);
-  const palette = ['#7d9a78', '#6b8a64', '#8fa88a', '#48633d', '#3b5232', '#9bb094'];
-  for (let i = 0; i < 2600; i++) {
+  const palette = ['#5f7a52', '#6f8a63', '#82997a', '#4d6741', '#93a88a', '#58724a', '#8a9a5e'];
+  const leaf = (x: number, y: number, a: number, len: number) => {
+    const w = len * (0.13 + r() * 0.06);
+    const bend = (r() - 0.5) * len * 0.35;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(a);
+    ctx.fillStyle = palette[Math.floor(r() * palette.length)];
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(len * 0.45, bend - w, len, bend * 0.6);
+    ctx.quadraticCurveTo(len * 0.45, bend + w, 0, 0);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(214,222,180,0.35)';
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(len * 0.45, bend, len * 0.95, bend * 0.6);
+    ctx.stroke();
+    ctx.restore();
+  };
+  for (let s = 0; s < 9; s++) {
+    // twigs fan out from the top of the card and droop
+    let x = size * (0.5 + (r() - 0.5) * 0.3);
+    let y = size * 0.06;
+    let a = Math.PI / 2 + (s / 8 - 0.5) * 2.1;
+    for (let i = 0; i < 15; i++) {
+      const nx = x + Math.cos(a) * size * 0.054;
+      const ny = y + Math.sin(a) * size * 0.054;
+      ctx.strokeStyle = '#6d5a43';
+      ctx.lineWidth = 2 - i * 0.1;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(nx, ny);
+      ctx.stroke();
+      x = nx;
+      y = ny;
+      a += (Math.PI / 2 - a) * 0.12 + (r() - 0.5) * 0.25;
+      if (x < size * 0.1 || x > size * 0.9 || y > size * 0.84) break;
+      for (const side of [-1, 1]) if (r() < 0.9) leaf(x, y, a + side * (0.35 + r() * 0.6), Math.min(size * (0.09 + r() * 0.08), size * 0.97 - y));
+    }
+  }
+  return finish(c, false);
+}
+
+/** Broad, lobed leaves on a transparent card: trellised vines and greenhouse crops. */
+export function vineLeafTexture(size = 256, seed = 61) {
+  const { c, ctx } = canvas(size);
+  const r = rng(seed);
+  ctx.fillStyle = 'rgba(78,112,48,0.02)';
+  ctx.fillRect(0, 0, size, size);
+  const palette = ['#4f7a34', '#5f8c3d', '#3f672b', '#74994a', '#56813a', '#86a552'];
+  for (let i = 0; i < 20; i++) {
+    const len = size * (0.11 + r() * 0.06);
+    const a = r() * Math.PI * 2;
+    const d = Math.sqrt(r()) * size * 0.32;
+    ctx.save();
+    ctx.translate(size / 2 + Math.cos(a) * d, size / 2 + Math.sin(a) * d);
+    ctx.rotate(Math.PI / 2 + (r() - 0.5) * 2.2);
+    // five lobes around the stalk, the middle one longest
+    ctx.beginPath();
+    for (let k = 0; k <= 40; k++) {
+      const t = (k / 40) * Math.PI * 2;
+      const lobe = 0.72 + 0.2 * Math.cos(t * 5) + 0.16 * Math.cos(t) - (Math.abs(t - Math.PI) < 0.3 ? 0.25 : 0);
+      ctx.lineTo(Math.cos(t) * len * lobe, Math.sin(t) * len * lobe);
+    }
+    ctx.closePath();
+    const light = ctx.createLinearGradient(0, -len, 0, len);
+    const tone = palette[Math.floor(r() * palette.length)];
+    light.addColorStop(0, tone);
+    light.addColorStop(0.5, tone);
+    light.addColorStop(1, '#3a5f28');
+    ctx.fillStyle = light;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(30,48,18,0.45)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(205,222,150,0.5)';
+    ctx.beginPath();
+    for (const v of [0, 1.256, -1.256]) {
+      ctx.moveTo(-len * 0.35, 0);
+      ctx.lineTo(Math.cos(v) * len * 0.75, Math.sin(v) * len * 0.75);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+  return finish(c, false);
+}
+
+/**
+ * Lump charcoal: burnt wood that kept its grain, cracked across it into small
+ * blocks, dusted with pale ash. Broken faces are smoother and catch the light.
+ */
+export function charcoalTexture(size: number, relief: boolean): PbrMaps {
+  const { c, ctx } = canvas(size);
+  const r = rng(131);
+  ctx.fillStyle = '#35302d';
+  ctx.fillRect(0, 0, size, size);
+  for (let i = 0; i < size * 1.6; i++) {
+    const v = r() < 0.5 ? 20 : 74 + r() * 34;
+    ctx.fillStyle = `rgba(${v},${v * 0.94},${v * 0.9},${0.15 + r() * 0.3})`;
+    ctx.fillRect(r() * size, r() * size, size * (0.08 + r() * 0.3), 1 + r() * 1.5);
+  }
+  for (let i = 0; i < 60; i++) {
+    // cracks: across the grain, then along it
     const x = r() * size;
     const y = r() * size;
-    const len = 5 + r() * 12;
-    const a = Math.PI / 2 + (r() - 0.5) * 1.1; // mostly hanging down
-    ctx.strokeStyle = palette[Math.floor(r() * palette.length)];
-    ctx.globalAlpha = 0.45 + r() * 0.5;
-    ctx.lineWidth = 1.4 + r() * 1.6;
+    const across = i % 3 > 0;
+    const len = size * (across ? 0.05 + r() * 0.1 : 0.12 + r() * 0.3);
+    ctx.strokeStyle = `rgba(3,2,2,${0.7 + r() * 0.3})`;
+    ctx.lineWidth = 1 + r() * 2;
     ctx.beginPath();
     ctx.moveTo(x, y);
-    ctx.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len);
+    if (across) ctx.quadraticCurveTo(x + (r() - 0.5) * 9, y + len / 2, x + (r() - 0.5) * 7, y + len);
+    else ctx.quadraticCurveTo(x + len / 2, y + (r() - 0.5) * 8, x + len, y + (r() - 0.5) * 5);
     ctx.stroke();
   }
-  ctx.globalAlpha = 1;
-  // dark gaps between leaf masses
-  for (let i = 0; i < 120; i++) {
-    ctx.fillStyle = `rgba(20,32,18,${0.12 + r() * 0.2})`;
-    ctx.beginPath();
-    ctx.ellipse(r() * size, r() * size, 3 + r() * 9, 2 + r() * 6, r() * 3, 0, Math.PI * 2);
-    ctx.fill();
+  for (let i = 0; i < 34; i++) {
+    const x = r() * size;
+    const y = r() * size;
+    const rad = size * (0.02 + r() * 0.07);
+    const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
+    g.addColorStop(0, `rgba(150,143,136,${0.1 + r() * 0.22})`);
+    g.addColorStop(1, 'rgba(150,143,136,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
   }
-  return finish(c);
+  grainNoise(ctx, size, size, 10, r);
+  const map = finish(c);
+  // glossy where it broke clean and dark, matt under the ash
+  return relief ? surfaceFrom(map, 3.4, (lum) => [Math.min(1, lum * 2.4), 0.46 + lum, 0]) : { map, normal: null, surface: null };
+}
+
+/** Lorry tyre: U runs round the wheel, V across it. Tread blocks in the middle, smooth walls. */
+export function tyreTexture(relief: boolean): PbrMaps {
+  const { c, ctx } = canvas(512, 128);
+  const r = rng(29);
+  ctx.fillStyle = '#2c2a28';
+  ctx.fillRect(0, 0, 512, 128);
+  ctx.fillStyle = '#0c0b0b';
+  for (const y of [47, 61, 75]) ctx.fillRect(0, y, 512, 4);
+  for (let i = 0; i < 32; i++) {
+    for (const [y, h, lean] of [[30, 17, 4], [51, 10, -3], [65, 10, 3], [79, 17, -4]]) {
+      ctx.beginPath();
+      ctx.moveTo(i * 16, y);
+      ctx.lineTo(i * 16 + 4, y);
+      ctx.lineTo(i * 16 + 4 + lean, y + h);
+      ctx.lineTo(i * 16 + lean, y + h);
+      ctx.fill();
+    }
+  }
+  // dust on the tread and the walls
+  for (let i = 0; i < 90; i++) {
+    ctx.fillStyle = `rgba(150,124,92,${0.04 + r() * 0.1})`;
+    ctx.fillRect(r() * 512, r() * 128, 10 + r() * 60, 2 + r() * 8);
+  }
+  grainNoise(ctx, 512, 128, 8, r);
+  const map = finish(c);
+  return relief ? surfaceFrom(map, 5, (lum) => [Math.min(1, lum * 4), 0.95, 0]) : { map, normal: null, surface: null };
 }
 
 /** Truck door: livery, window, door seams and road dirt (face is ~2.2 m × 1.9 m). */
